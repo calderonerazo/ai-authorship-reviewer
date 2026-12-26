@@ -1,0 +1,1322 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Revisor de Autoría IA</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,500;7..72,650&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: barra superior fija con la tarea activa y cuatro vistas (Revisar, Resultados, Criterios, Informes); contenido en una columna de 1180px que se divide en dos en pantallas anchas. */
+:root{
+  --bg:#F3F4F7; --surface:#FFFFFF; --surface-2:#E9ECF2; --line:#D5DAE3;
+  --ink:#1F2A44; --text:#1C2333; --muted:#5B6478; --accent:#B07F2C; --accent-ink:#FFFFFF; --accent-soft:#F4E9D5;
+  --v1:#9C3D2E; --v2:#C8963E; --v3:#A99A4C; --v4:#5F8A72; --v5:#336B52;
+  --ok:#2F6B4F; --warn:#A8650F; --bad:#9C3D2E;
+  --f-display:"Literata", Georgia, "Times New Roman", serif;
+  --f-body:"IBM Plex Sans", "Segoe UI", Roboto, Arial, sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F141E; --surface:#171E2B; --surface-2:#202938; --line:#2E394B;
+  --ink:#DCE3F0; --text:#E4E8F0; --muted:#9AA5B8; --accent:#D9A954; --accent-ink:#1A1408; --accent-soft:#3A2F1C;
+  --v1:#E07A66; --v2:#D9A954; --v3:#C9BA6E; --v4:#7FB497; --v5:#5FA883;
+  --ok:#7FC2A0; --warn:#E3A857; --bad:#E07A66; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0F141E; --surface:#171E2B; --surface-2:#202938; --line:#2E394B;
+  --ink:#DCE3F0; --text:#E4E8F0; --muted:#9AA5B8; --accent:#D9A954; --accent-ink:#1A1408; --accent-soft:#3A2F1C;
+  --v1:#E07A66; --v2:#D9A954; --v3:#C9BA6E; --v4:#7FB497; --v5:#5FA883;
+  --ok:#7FC2A0; --warn:#E3A857; --bad:#E07A66; color-scheme:dark;}
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--text)}
+body{font-family:var(--f-body);font-size:15px;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+h1,h2,h3{font-family:var(--f-display);color:var(--ink);text-wrap:balance;margin:0;font-weight:650}
+h2{font-size:1.45rem} h3{font-size:1.08rem}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.small{font-size:.84rem}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-block:10px}
+.brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+.brand h1{font-size:1.2rem}
+.brand .seal{width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--surface);display:grid;place-items:center;font-family:var(--f-display);font-size:.8rem;align-self:center;flex:none}
+.tarea-pick{display:flex;align-items:center;gap:8px;flex:1 1 260px;min-width:0}
+.tarea-pick select{flex:1;min-width:0}
+nav.tabs{display:flex;gap:4px;flex-wrap:wrap}
+nav.tabs button{border:0;background:none;padding:7px 12px;border-radius:999px;color:var(--muted);cursor:pointer;font-weight:500}
+nav.tabs button[aria-current="page"]{background:var(--ink);color:var(--surface)}
+main{padding-block:22px 60px}
+.grid2{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px;align-items:start}
+@media (max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row > *{min-width:0}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted);flex:none;min-width:0}
+.row > label.f{flex:1 1 180px}
+input[type=text],input[type=number],select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--text);width:100%;min-width:0}
+textarea{resize:vertical;min-height:80px;line-height:1.45}
+.btn{border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:500;color:var(--text)}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.btn.accent{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.sm{padding:4px 9px;font-size:.84rem}
+.drop{border:1.5px dashed var(--line);border-radius:var(--r);padding:20px;text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center;cursor:pointer;background:var(--bg)}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.files{display:flex;flex-direction:column;gap:6px}
+.file{display:flex;align-items:center;gap:10px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.file img{width:38px;height:38px;object-fit:cover;border-radius:4px;flex:none}
+.file .ic{width:38px;height:38px;border-radius:4px;display:grid;place-items:center;background:var(--surface-2);font-family:var(--f-mono);font-size:.7rem;flex:none}
+.file .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status{font-size:.88rem;color:var(--muted);min-height:1.3em}
+.status.err{color:var(--bad)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font-size:.8rem;font-weight:600;white-space:nowrap}
+.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.v-Alto{color:var(--v1)} .v-Medio–alto{color:var(--v2)} .v-Medio{color:var(--v3)} .v-Bajo–medio{color:var(--v4)} .v-Bajo{color:var(--v5)}
+.pill.vx{background:var(--surface-2)}
+.chip{display:inline-flex;gap:4px;align-items:center;padding:2px 8px;border-radius:6px;background:var(--surface-2);font-size:.8rem}
+.empty{padding:28px 18px;text-align:left;display:flex;flex-direction:column;gap:10px;border:1px dashed var(--line);border-radius:var(--r)}
+.empty ol{margin:0;padding-left:20px;color:var(--muted)}
+.scale{display:flex;flex-direction:column;gap:6px}
+.scale div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;font-size:.86rem}
+.scale .pill{justify-self:start;align-self:start}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:4px}
+.kpi b{font-family:var(--f-display);font-size:2rem;color:var(--ink);line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi.hi b{color:var(--accent)}
+.kpi span{font-size:.84rem;color:var(--muted)}
+.tscroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:.76rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600;background:var(--surface-2)}
+tbody tr.clk{cursor:pointer} tbody tr.clk:hover{background:var(--surface-2)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:120px minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:.86rem}
+.bar .tr{height:16px;background:var(--surface-2);border-radius:4px;overflow:hidden}
+.bar .fl{height:100%;border-radius:4px}
+.heat td.c{text-align:center;font-variant-numeric:tabular-nums}
+.sim{border-left:3px solid var(--warn);padding:8px 12px;background:var(--surface-2);border-radius:0 8px 8px 0;display:flex;flex-direction:column;gap:4px;font-size:.88rem}
+.lst{display:flex;flex-direction:column;gap:8px}
+.lrow{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) auto;gap:8px;align-items:center}
+.lrow .mono{display:flex;align-items:center;gap:8px}
+.lrow.c3{grid-template-columns:minmax(0,1fr) minmax(0,140px) minmax(0,1.3fr) auto}
+@media (max-width:620px){.lrow,.lrow.c3{grid-template-columns:minmax(0,1fr)}}
+details.sec{border-top:1px solid var(--line);padding-top:10px}
+details.sec summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.nota-box{border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.banner{padding:10px 14px;border-radius:8px;background:var(--accent-soft);color:var(--text);font-size:.9rem}
+.toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:8px;z-index:20;max-width:calc(100% - 32px);font-size:.9rem}
+.sect-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:10px}
+.cols3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.exp{display:flex;flex-direction:column;gap:10px}
+.exp .btn{text-align:left;display:flex;flex-direction:column;gap:2px;padding:12px 14px}
+.exp .btn small{color:inherit;opacity:.8;font-weight:400}
+@media (prefers-reduced-motion: no-preference){.btn,.drop,nav.tabs button{transition:background .15s,border-color .15s,color .15s}}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><span class="seal" aria-hidden="true">§</span><h1>Revisor de autoría</h1></div>
+    <div class="tarea-pick">
+      <label for="tareaSel" class="small muted">Tarea</label>
+      <select id="tareaSel"></select>
+      <button class="btn sm" id="nuevaTarea" type="button">Nueva tarea</button>
+    </div>
+    <nav class="tabs" aria-label="Vistas">
+      <button type="button" data-view="revisar">Revisar</button>
+      <button type="button" data-view="resultados">Resultados</button>
+      <button type="button" data-view="criterios">Criterios</button>
+      <button type="button" data-view="informes">Informes</button>
+    </nav>
+  </div>
+</header>
+<main class="wrap" id="app"><p class="muted">Cargando…</p></main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+"use strict";
+/* ============ Constantes de criterio ============ */
+const VERED = ["Alto","Medio–alto","Medio","Bajo–medio","Bajo"];
+const VDESC = {
+  "Alto":"Al menos una huella objetiva clara, texto o mapa idéntico al de otro alumno, o varias señales fuertes que convergen con errores típicos de IA.",
+  "Medio–alto":"Varias señales de estilo y errores típicos de IA, sin huella objetiva concluyente.",
+  "Medio":"Señales mezcladas: partes con rasgos de IA junto a elaboración propia.",
+  "Bajo–medio":"Mayormente propio, con indicios aislados o un uso declarado que explica lo observado.",
+  "Bajo":"Elaboración propia: voz personal, errores humanos de comprensión, aplicación concreta a los hechos."
+};
+const VCOL = {"Alto":"9C3D2E","Medio–alto":"C8963E","Medio":"A99A4C","Bajo–medio":"5F8A72","Bajo":"336B52"};
+const DECLS = ["No presentada","Declaró sí y cubre lo usado","Declaró sí, pero no lo cubre","Ambigua o informal","Declaró no"];
+const DECL_INSUF = new Set(["No presentada","Declaró sí, pero no lo cubre","Ambigua o informal","Declaró no"]);
+const HUELLAS = {
+  asistente:{n:"Instrucciones o notas del asistente", ej:"«Al pasarlo a Word, Canva o draw.io…», «Consultar texto vigente…», reportes de búsqueda"},
+  plantilla:{n:"Plantillas sin llenar", ej:"«[Nombre completo]», «[indicar: …]», opciones entre corchetes"},
+  formato_chat:{n:"Formato de chat", ej:"Asteriscos dobles impresos, encabezados Markdown, etiquetas en inglés"},
+  imagen_generada:{n:"Imágenes generadas", ej:"Texto deformado o ilegible en mapas e infografías"},
+  otro_pais:{n:"Derecho de otro país o norma inexistente", ej:"RUT y SII de Chile, «persona moral», una «Ley de EIRL» que no existe"},
+  metadatos:{n:"Datos del archivo", ej:"Autor o programa generador registrado en el PDF o el Word"}
+};
+const CITA_EST = ["correcta","derogada","inexistente","ajena","no_verificable"];
+const CITA_MAL = new Set(["derogada","inexistente","ajena"]);
+const PQ_EST = ["acierta","falla","no_concluye","no_visible"];
+const LIB = {
+  pdf:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
+  pdfw:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js",
+  mammoth:"https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js",
+  jszip:"https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js",
+  docx:"https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js",
+  jspdf:"https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js",
+  autotable:"https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js",
+  pptx:"https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"
+};
+const DEFAULT_TAREA = {
+  nombre:"Nueva tarea", materia:"Derecho Mercantil II", institucion:"Universidad Ejemplo", ciclo:"", docente:"",
+  instrucciones:"", reqDeclaracion:true, reqMapa:true, mapaMax:8,
+  rubricaMapa:"Completitud 3, conectores 2, base legal 2, claridad 1 (total 8).",
+  rubricaCalificacion:"", escala:"1 a 10",
+  preguntasClave:[], normasVerificadas:"", citasProblema:"", erroresTipicos:[]
+};
+
+/* ============ Estado ============ */
+const S = { critDraft:null, critFiles:[], critStatus:"", critErr:false, ready:false, db:null, sample:null, downloads:null, limits:null, store:"cargando",
+  tareas:{}, revs:{}, tareaId:null, view:"revisar",
+  draft:null, editingId:null, files:[], busy:false, ctl:null, status:"", statusErr:false,
+  sims:[], textoActual:"", metaActual:"", repConcl:null, repRecom:null, delArm:null };
+
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct = (k,n) => n ? Math.round(100*k/n) + " %" : "—";
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,3200); }
+function normV(v){ const s=String(v||"").toLowerCase().replace(/[-‐-―]/g,"–").trim(); return VERED.find(x=>x.toLowerCase()===s) || (s.includes("alto")&&s.includes("medio")?"Medio–alto": s.includes("bajo")&&s.includes("medio")?"Bajo–medio": s.startsWith("alto")?"Alto": s.startsWith("bajo")?"Bajo": s.startsWith("medio")?"Medio":"Medio"); }
+function normD(v){ const s=String(v||"").toLowerCase(); return DECLS.find(x=>x.toLowerCase()===s) || (s.includes("no present")?"No presentada": s.includes("no lo cubre")||s.includes("no cubre")?"Declaró sí, pero no lo cubre": s.includes("cubre")?"Declaró sí y cubre lo usado": s.includes("ambig")||s.includes("informal")?"Ambigua o informal": s.includes("declaró no")?"Declaró no":"No presentada"); }
+
+/* ============ Almacenamiento ============ */
+const LS = "revisor-autoria-v1";
+function lsSave(){ if (S.store!=="local") return; try{ localStorage.setItem(LS, JSON.stringify({tareas:S.tareas, revs:S.revs})); }catch(e){} }
+function lsLoad(){ try{ const j=JSON.parse(localStorage.getItem(LS)||"null"); if(j){ S.tareas=j.tareas||{}; S.revs=j.revs||{}; } }catch(e){} }
+async function putTarea(id, data){ S.tareas[id]=data; if(S.db){ await S.db.collection("tareas").doc(id).set(data); } else lsSave(); }
+async function putRev(id, data){ S.revs[id]=data; if(S.db){ await S.db.collection("revisiones").doc(id).set(data); } else lsSave(); }
+async function delRev(id){ delete S.revs[id]; if(S.db){ await S.db.collection("revisiones").doc(id).delete(); } else lsSave(); }
+
+async function initRuntime(){
+  const c = window.claude;
+  const use = async n => { try { return c && c.use ? await c.use(n) : null; } catch(e){ return null; } };
+  const [db, sample, downloads] = await Promise.all([use("db"), use("sample"), use("downloads")]);
+  S.sample = sample; S.downloads = downloads;
+  if (sample){ try{ S.limits = await sample.limits(); }catch(e){ S.limits=null; } }
+  if (db){
+    S.db = db; S.store = "db";
+    let gotT=false, gotR=false;
+    const timer = setTimeout(()=>{ if(!gotT||!gotR){ S.ready=true; S.status="El almacén de revisiones tarda en responder; los datos pueden estar incompletos."; renderSoft(); } }, 10000);
+    db.collection("tareas").onSnapshot(snap => {
+      gotT = true; const o={}; snap.docs.forEach(d=>o[d.id]=d.data()); S.tareas=o;
+      if (!S.tareaId || !o[S.tareaId]) S.tareaId = pickTarea();
+      if (gotR && !snap.metadata.fromCache) clearTimeout(timer);
+      if (gotR) S.ready = true; renderSoft();
+    }, e => { S.ready=true; S.status="No se pudo leer las tareas ("+e.code+")."; S.statusErr=true; renderSoft(); });
+    db.collection("revisiones").onSnapshot(snap => {
+      gotR = true; const o={}; snap.docs.forEach(d=>o[d.id]=d.data()); S.revs=o;
+      if (gotT && !snap.metadata.fromCache) clearTimeout(timer);
+      if (gotT) S.ready = true; renderSoft();
+    }, e => { S.ready=true; S.status="No se pudo leer las revisiones ("+e.code+")."; S.statusErr=true; renderSoft(); });
+  } else {
+    S.store = "local"; S.ready = true; lsLoad(); seedDemo(); S.tareaId = pickTarea(); render();
+  }
+}
+
+/* ============ Datos de demostración (ficticios) ============ */
+function seedDemo(){
+  if (Object.keys(S.tareas).length) return;
+  const id = "tarea-demo";
+  S.tareas[id] = {...DEFAULT_TAREA, nombre:"Tarea demo · Signos distintivos tras la LPI 2024", materia:"Derecho Mercantil", institucion:"Universidad Ejemplo", ciclo:"Demo", docente:"Docente de ejemplo",
+    instrucciones:"Responda tres preguntas sobre el régimen de signos distintivos y elabore un mapa conceptual. Cite el artículo aplicable en cada respuesta y declare si usó IA.",
+    rubricaCalificacion:"Cada pregunta vale 3 puntos (respuesta 2, cita 1); el mapa conceptual vale 1 punto. Nota sobre 10.",
+    preguntasClave:[
+      {p:"P1 · ¿Cuánto dura el registro de un nombre comercial?", respuesta:"Diez años renovables; ya no es indefinido", norma:"Arts. 166 y 171 LPI (D.L. 66/2024)"},
+      {p:"P2 · ¿Qué institución registra los signos distintivos?", respuesta:"El Instituto Salvadoreño de la Propiedad Intelectual (ISPI), dependencia del CNR", norma:"Arts. 6, 7 y 337 LPI"},
+      {p:"P3 · ¿Sigue vigente la Ley de Marcas de 2002?", respuesta:"No: la LPI la derogó", norma:"Art. 336 LPI"}],
+    normasVerificadas:"Ley de Propiedad Intelectual, D.L. 66/2024, vigente desde el 17-II-2025: arts. 6, 7, 166, 171, 336 y 337.",
+    erroresTipicos:[{ia:"Cita la Ley de Marcas y Otros Signos Distintivos como vigente", ley:"Derogada por el art. 336 LPI"},
+                    {ia:"Afirma que el registro del nombre comercial es indefinido", ley:"Arts. 166 y 171 LPI: diez años renovables"}],
+    creado:"2026-01-01T00:00:00.000Z"};
+  const pq = (a,b,c) => [{p:S.tareas[id].preguntasClave[0].p, estado:a, comentario:""},{p:S.tareas[id].preguntasClave[1].p, estado:b, comentario:""},{p:S.tareas[id].preguntasClave[2].p, estado:c, comentario:""}];
+  const R = (n, alumno, veredicto, declaracion, mapa, nota, huellas, citas, q, grupo, hallazgo, preguntasDefensa) => ({
+    tareaId:id, n, alumno, carnet:"DEMO-0"+n, entrega:"Impreso", veredicto, confianza:"", declaracion, declaracionDetalle:"",
+    mapaPresenta: mapa!==null, mapa, mapaNota:"", nota, notaParcial:false, notaFundamento:"", notaDesglose:[],
+    huellas, senalesEstilo:[], senalesAutoria:[], citas, citasErroneas:citas.filter(c=>CITA_MAL.has(c.estado)).map(c=>({cita:c.cita, problema:c.comentario, tipo:c.estado})),
+    preguntasClave:q, preguntasFalladas:q.filter(x=>x.estado==="falla"||x.estado==="no_concluye").map(x=>x.p),
+    grupo, hallazgo, conclusion:"", preguntasDefensa, notasDocente:"", texto:"", archivos:[], metadatos:"", analizadoPor:"Docente", origen:"demo",
+    creado:"2026-01-0"+n+"T10:00:00.000Z", actualizado:"2026-01-0"+n+"T10:00:00.000Z"});
+  const rows = [
+    R(1,"Estudiante A (ficticio)","Alto","No presentada",4,5.0,[{tipo:"asistente",evidencia:"Nota «verificar el texto vigente» dentro del mapa"}],
+      [{cita:"Ley de Marcas y Otros Signos Distintivos, art. 5",estado:"derogada",comentario:"Derogada por el art. 336 LPI"}],pq("falla","acierta","falla"),"A",
+      "Cita la ley derogada y deja una nota del asistente en el mapa.",["¿Qué significa la nota que aparece en su mapa?","¿Qué ley rige hoy los signos distintivos?"]),
+    R(2,"Estudiante B (ficticio)","Alto","Declaró sí, pero no lo cubre",3.5,5.5,[{tipo:"formato_chat",evidencia:"Asteriscos dobles impresos en la P2"}],
+      [{cita:"Ley de Marcas y Otros Signos Distintivos, art. 5",estado:"derogada",comentario:"Mismo error que el Estudiante A"}],pq("falla","acierta","falla"),"A",
+      "Comparte con A el mismo error jurídico y la misma estructura.",["Explique con sus palabras la P1."]),
+    R(3,"Estudiante C (ficticio)","Medio","Declaró sí y cubre lo usado",7,8.0,[],
+      [{cita:"Arts. 166 y 171 LPI",estado:"correcta",comentario:""}],pq("acierta","acierta","acierta"),"",
+      "Declaró uso para ordenar ideas; respuestas correctas con cita precisa.",[]),
+    R(4,"Estudiante D (ficticio)","Bajo","No presentada",6.5,7.5,[],
+      [{cita:"Art. 336 LPI",estado:"correcta",comentario:""}],pq("acierta","falla","acierta"),"",
+      "Voz propia; confunde el ISPI con el Registro de Comercio.",[]),
+    R(5,"Estudiante E (ficticio)","Medio–alto","Ambigua o informal",5,6.0,[{tipo:"plantilla",evidencia:"«[Nombre de la institución]» sin llenar"}],
+      [{cita:"Art. 900 LPI",estado:"inexistente",comentario:"La LPI no llega a ese artículo"}],pq("acierta","no_concluye","acierta"),"",
+      "Plantilla sin llenar y una cita inexistente.",["¿De dónde tomó el art. 900?"])];
+  rows.forEach(r => { S.revs[id+"-demo"+r.n] = r; });
+  lsSave();
+}
+function pickTarea(){
+  let saved=null; try{ saved=localStorage.getItem(LS+"-tarea"); }catch(e){}
+  const ids = Object.keys(S.tareas);
+  if (saved && S.tareas[saved]) return saved;
+  return ids.sort((a,b)=>String(S.tareas[b].creado||"").localeCompare(String(S.tareas[a].creado||"")))[0] || null;
+}
+function setTarea(id){ S.tareaId=id; S.critDraft=null; S.critFiles=[]; S.critStatus=""; S.draft=null; S.editingId=null; S.files=[]; S.sims=[]; S.repConcl=null; S.repRecom=null; try{ localStorage.setItem(LS+"-tarea", id); }catch(e){} render(); }
+const T = () => S.tareas[S.tareaId] || null;
+const mapaOn = t => (t || T())?.reqMapa !== false;
+const mapaMax = t => Number((t || T())?.mapaMax) || 8;
+const fmtNota = x => (x===null || x===undefined || x==="") ? "—" : Number(x).toFixed(1).replace(".",",");
+const revsT = () => Object.entries(S.revs).filter(([,r])=>r.tareaId===S.tareaId).map(([id,r])=>({id,...r})).sort((a,b)=>(a.n||0)-(b.n||0));
+
+/* ============ Carga de librerías ============ */
+const _ls = {};
+function loadScript(url){ return _ls[url] ||= new Promise((res,rej)=>{ const s=document.createElement("script"); s.src=url; s.onload=()=>res(); s.onerror=()=>{ delete _ls[url]; rej(new Error("No se pudo cargar "+url)); }; document.head.appendChild(s); }); }
+async function needPdf(){ await loadScript(LIB.pdf); await loadScript(LIB.pdfw); window.pdfjsLib.GlobalWorkerOptions.workerSrc = LIB.pdfw; return window.pdfjsLib; }
+
+/* ============ Extracción de archivos ============ */
+function fileKind(f){ const n=f.name.toLowerCase(); if(/^image\//.test(f.type)||/\.(jpe?g|png|webp|gif)$/.test(n)) return "img"; if(n.endsWith(".pdf")) return "pdf"; if(n.endsWith(".docx")) return "docx"; if(/\.(txt|md)$/.test(n)) return "txt"; return "otro"; }
+async function canvasBlob(cv){ return new Promise(r=>cv.toBlob(b=>r(b),"image/jpeg",0.85)); }
+async function extractAll(files, onStep){
+  const out = { texto:[], imagenes:[], meta:[], paginas:0 };
+  for (const it of files){
+    const f = it.file, k = fileKind(f);
+    onStep("Leyendo " + f.name + "…");
+    if (k==="img"){ out.imagenes.push(f); out.paginas++; it.paginas=1; continue; }
+    if (k==="txt"){ out.texto.push("=== "+f.name+" ===\n"+await f.text()); continue; }
+    if (k==="docx"){
+      await loadScript(LIB.mammoth);
+      const buf = await f.arrayBuffer();
+      const r = await window.mammoth.extractRawText({arrayBuffer: buf.slice(0)});
+      out.texto.push("=== "+f.name+" ===\n"+r.value);
+      try{ await loadScript(LIB.jszip); const z = await window.JSZip.loadAsync(buf);
+        const core = await z.file("docProps/core.xml")?.async("string") || ""; const app = await z.file("docProps/app.xml")?.async("string") || "";
+        const g = (x,tag)=> (x.match(new RegExp("<[^>]*"+tag+"[^>]*>([^<]*)<"))||[])[1]||"";
+        out.meta.push(`${f.name}: autor «${g(core,"creator")}», última modificación por «${g(core,"lastModifiedBy")}», aplicación «${g(app,"Application")}», creado ${g(core,"dcterms:created")}`);
+      }catch(e){}
+      continue;
+    }
+    if (k==="pdf"){
+      const lib = await needPdf();
+      const pdf = await lib.getDocument({data: new Uint8Array(await f.arrayBuffer())}).promise;
+      try{ const md = await pdf.getMetadata(); const i=md.info||{}; out.meta.push(`${f.name}: autor «${i.Author||""}», creador «${i.Creator||""}», productor «${i.Producer||""}», fecha ${i.CreationDate||""}`); }catch(e){}
+      let txt = ""; it.paginas = pdf.numPages; out.paginas += pdf.numPages;
+      const sinTexto = [];
+      for (let p=1; p<=pdf.numPages; p++){
+        onStep(`Leyendo ${f.name}: página ${p} de ${pdf.numPages}…`);
+        const pg = await pdf.getPage(p);
+        const tc = await pg.getTextContent();
+        const t = tc.items.map(x=>x.str + (x.hasEOL?"\n":" ")).join("").trim();
+        if (t.length < 40) sinTexto.push(p);
+        txt += `\n--- Página ${p} ---\n` + t;
+      }
+      out.texto.push("=== "+f.name+" ===" + txt);
+      for (const p of sinTexto.slice(0, 30)){
+        onStep(`Convirtiendo a imagen la página escaneada ${p}…`);
+        const pg = await pdf.getPage(p); const vp0 = pg.getViewport({scale:1});
+        const scale = Math.min(2, 1600/Math.max(vp0.width, vp0.height)); const vp = pg.getViewport({scale});
+        const cv = document.createElement("canvas"); cv.width=vp.width; cv.height=vp.height;
+        await pg.render({canvasContext: cv.getContext("2d"), viewport: vp}).promise;
+        const b = await canvasBlob(cv); if (b) out.imagenes.push(b);
+      }
+      continue;
+    }
+    out.texto.push(`(${f.name}: formato no admitido; use PDF, DOCX, TXT o imágenes)`);
+  }
+  return out;
+}
+
+/* ============ Similitud entre trabajos ============ */
+function normTxt(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9ñ\s]/g," ").replace(/\s+/g," ").trim(); }
+function shingles(t, k=5){ const w=normTxt(t).split(" ").filter(Boolean); const s=new Set(); for(let i=0;i+k<=w.length;i++) s.add(w.slice(i,i+k).join(" ")); return s; }
+function similar(texto, excludeId){
+  const A = shingles(texto); if (A.size < 20) return [];
+  const res = [];
+  for (const r of revsT()){
+    if (r.id===excludeId || !r.texto) continue;
+    const B = shingles(r.texto); if (B.size<20) continue;
+    let inter=0, ej=[]; for (const x of A) if (B.has(x)){ inter++; if (ej.length<3 && (!ej.length || !ej[ej.length-1].includes(x.split(" ")[0]))) ej.push(x); }
+    const cont = inter/Math.min(A.size,B.size);
+    if (inter>=25 && cont>=0.12) res.push({id:r.id, alumno:r.alumno, grupo:r.grupo||"", cont, inter, ej});
+  }
+  return res.sort((a,b)=>b.cont-a.cont).slice(0,5);
+}
+function autoGroups(rows){
+  const withTxt = rows.filter(r=>r.texto && r.texto.length>200);
+  const parent = {}; const f = x => parent[x]===x ? x : (parent[x]=f(parent[x]));
+  rows.forEach(r=>parent[r.id]=r.id);
+  const sh = {}; withTxt.forEach(r=>sh[r.id]=shingles(r.texto));
+  for (let i=0;i<withTxt.length;i++) for (let j=i+1;j<withTxt.length;j++){
+    const A=sh[withTxt[i].id], B=sh[withTxt[j].id]; if(A.size<20||B.size<20) continue;
+    let inter=0; for(const x of A) if(B.has(x)) inter++;
+    if (inter>=25 && inter/Math.min(A.size,B.size)>=0.12) parent[f(withTxt[i].id)] = f(withTxt[j].id);
+  }
+  // une además los rótulos manuales
+  const byLabel = {}; rows.forEach(r=>{ if(r.grupo){ if(byLabel[r.grupo]) parent[f(r.id)] = f(byLabel[r.grupo]); else byLabel[r.grupo]=r.id; } });
+  const cl = {}; rows.forEach(r=>{ const k=f(r.id); (cl[k] ||= []).push(r); });
+  const groups = Object.values(cl).filter(g=>g.length>1);
+  const used = new Set(rows.map(r=>r.grupo).filter(Boolean)); let next = 0;
+  const letter = () => { while(used.has(String.fromCharCode(65+next))) next++; const L=String.fromCharCode(65+next); used.add(L); return L; };
+  return groups.map(g=>{ const lab = g.find(r=>r.grupo)?.grupo || letter(); return {label:lab, auto: !g.some(r=>r.grupo), members:g}; }).sort((a,b)=>a.label.localeCompare(b.label));
+}
+
+/* ============ Prompt de análisis ============ */
+function tareaBlock(t){
+  const pk = (t.preguntasClave||[]).map(q=>`- ${q.p} | ${q.respuesta} | ${q.norma}`).join("\n") || "(no definidas)";
+  const et = (t.erroresTipicos||[]).map(e=>`- IA: ${e.ia} | Ley: ${e.ley}`).join("\n") || "(no definidos)";
+  return `TAREA: ${t.nombre} (${t.materia}; ${t.institucion}; ciclo ${t.ciclo||"—"})
+INSTRUCCIONES DE LA TAREA:
+${t.instrucciones || "(no cargadas)"}
+
+REQUISITOS FORMALES: declaración de autoría y uso de IA ${t.reqDeclaracion?"obligatoria":"no exigida"}; mapa conceptual ${mapaOn(t)?`obligatorio (vale ${mapaMax(t)} puntos)`:"NO APLICA en esta tarea: no lo busques ni lo evalúes"}.
+${mapaOn(t)?`RÚBRICA DEL MAPA (sobre ${mapaMax(t)}): ${t.rubricaMapa||"—"}
+`:""}
+RÚBRICA DE CALIFICACIÓN (escala ${t.escala||"1 a 10"}):
+${t.rubricaCalificacion || "(no definida: usa las partes y puntajes que indiquen las instrucciones; si no los hay, valora identificación del problema 20 %, fundamento normativo 30 %, aplicación a los hechos 30 %, conclusión 10 % y redacción 10 %)"}
+
+RESPUESTAS CLAVE VERIFICADAS (pregunta | respuesta correcta | norma):
+${pk}
+
+LEGISLACIÓN VERIFICADA (coteja cada artículo citado contra esto; si un artículo no figura aquí y no estás seguro de su contenido vigente en El Salvador, marca "no_verificable" en vez de suponer):
+${t.normasVerificadas||"(no cargada)"}
+
+ARTÍCULOS DEROGADOS, INEXISTENTES O MAL USADOS CON FRECUENCIA:
+${t.citasProblema||"(ninguno registrado)"}
+
+ERRORES TÍPICOS DE LA IA EN ESTA TAREA:
+${et}`;
+}
+function buildPrompt(t, ctx){
+  const hu = Object.entries(HUELLAS).map(([k,v])=>`- ${k}: ${v.n}. Ejemplos: ${v.ej}.`).join("\n");
+  return `Actúas como catedrático de Derecho en El Salvador que revisa la autoría de un trabajo universitario y valora indicios de uso de IA generativa. Cada conclusión debe apoyarse en evidencia concreta del trabajo, citada literalmente. Nunca afirmes como hecho que el alumno usó IA: habla de indicios, que se confirman o descartan en una defensa oral.
+
+${tareaBlock(t)}
+
+CATÁLOGO DE HUELLAS OBJETIVAS (solo cuenta lo que esté literalmente en el trabajo o en los datos del archivo):
+${hu}
+
+SEÑALES DE ESTILO (más débiles; solo suman): contrapesos genéricos («no … automáticamente», «debe verificarse la norma aplicable»), prosa uniforme que contrasta con otras partes, citas en bloque sin aplicar a los hechos, conclusiones evasivas, vocabulario ajeno al Derecho salvadoreño, etiquetas IRAC, palabras en inglés, artículos citados que no dicen lo que el texto afirma.
+SEÑALES DE AUTORÍA PROPIA: errores humanos de comprensión, voz personal, ortografía irregular, ejemplos propios, aplicación concreta a los hechos del caso.
+
+ESCALA DE INDICIO (elige exactamente una):
+${VERED.map(v=>`- ${v}: ${VDESC[v]}`).join("\n")}
+El indicio no es un porcentaje de texto generado; es la convergencia de señales.
+
+DECLARACIÓN DE AUTORÍA: clasifícala en una de: ${DECLS.join(" | ")}. «Cubre lo usado» significa que lo declarado explica lo que se observa. Si el docente indica que no la presentó, usa «No presentada».
+
+COINCIDENCIAS CON OTROS TRABAJOS DE LA MISMA TAREA (calculadas por la herramienta):
+${ctx.coincidencias}
+
+DATOS DEL ARCHIVO:
+${ctx.metadatos || "(sin metadatos: trabajo impreso o imágenes)"}
+
+OBSERVACIONES DEL DOCENTE: ${ctx.notas || "(ninguna)"}
+Entrega: ${ctx.entrega}. Declaración presentada según el docente: ${ctx.declPres}.${mapaOn(t)?` Mapa presentado según el docente: ${ctx.mapaPres}.`:""}
+
+CALIFICACIÓN SUGERIDA: propone una nota de 1 a 10, con un decimal, aplicando la rúbrica de calificación a lo que se ve del trabajo. Califica la calidad jurídica (identificación del problema, fundamento normativo exacto, aplicación a los hechos, conclusión y redacción) y aplica las reglas del propio enunciado (por ejemplo, la penalización de respuestas sin artículo, o de respuestas idénticas a las de otro alumno si consta la coincidencia). El indicio de IA por sí solo NO baja la nota: se informa aparte y se resuelve en la defensa oral. Si solo ves una muestra del trabajo, califica lo visible, marca "parcial": true y explícalo en el fundamento. La nota es una sugerencia para el docente.
+
+CONTENIDO DEL TRABAJO DE ${ctx.alumno || "(alumno sin nombre)"}:
+${ctx.nImgs ? `Se adjuntan ${ctx.nImgs} imágenes de páginas del trabajo, en orden. Léelas completas, incluido el texto de mapas y notas al margen.\n` : ""}${ctx.texto || ""}
+
+Responde SOLO con un objeto JSON con esta forma exacta:
+{"transcripcion": "si el trabajo vino en imágenes, transcripción literal de su texto (hasta 6000 caracteres); si vino como texto, cadena vacía",
+ "veredicto": "${VERED.join("|")}",
+ "confianza": "alta|media|baja",
+ "declaracion": "una de las categorías de declaración",
+ "declaracionDetalle": "qué declaró y si cubre lo observado, en una frase",
+${mapaOn(t)?` "mapaPresenta": true,
+ "mapa": 0,
+ "mapaComentario": "valoración breve del mapa según la rúbrica, sobre ${mapaMax(t)}; null en mapa si no lo presentó",
+`:""} "huellas": [{"tipo": "${Object.keys(HUELLAS).join("|")}", "evidencia": "cita literal entre «»"}],
+ "senalesEstilo": ["..."],
+ "senalesAutoria": ["..."],
+ "citas": [{"cita": "C.Com. 608", "estado": "${CITA_EST.join("|")}", "comentario": "qué regula realmente"}],
+ "preguntasClave": [{"p": "P11", "estado": "${PQ_EST.join("|")}", "comentario": "..."}],
+ "hallazgo": "hallazgo principal en una línea",
+ "conclusion": "párrafo de 3 a 6 oraciones con las evidencias concretas y su peso",
+ "preguntasDefensa": ["3 o 4 preguntas para la defensa oral, dirigidas a los hallazgos concretos de este trabajo"],
+ "calificacion": {"nota": 7.5, "parcial": true, "desglose": [{"parte": "Caso 1", "obtenido": 10, "maximo": 15, "comentario": "..."}], "fundamento": "2 a 4 oraciones que justifiquen la nota"}}`;
+}
+function errCopy(e){
+  const c = e && e.code;
+  return ({not_granted:"Claude no tiene permiso en esta página. Puede llenar la revisión a mano.",
+    sampling_disabled:"Claude no está disponible para esta cuenta.", rate_limited:"Demasiadas solicitudes seguidas o límite de uso alcanzado. Intente de nuevo en unos minutos.",
+    images_unavailable:"Esta vista no puede enviar imágenes a Claude. Cargue el trabajo en PDF o texto.", image_rejected:"Una imagen no es válida (formato o tamaño). Pruebe con JPG o PNG más pequeño.",
+    prompt_too_large:"El trabajo es demasiado extenso para un solo análisis. Cargue menos páginas.", refused:"Claude no procesó este contenido.",
+    invalid_json:"La respuesta no llegó en el formato esperado. Pulse Analizar otra vez.", cancelled:"Análisis detenido.", session_expired:"La sesión expiró: vuelva a iniciar sesión."}[c]) || "No se pudo completar el análisis. Intente de nuevo.";
+}
+
+/* ============ Preparación de contenido ============ */
+async function prepararContenido(files, extra, signal, que){
+  const ex = await extractAll(files, m=>setStatus(m));
+  let texto = ex.texto.join("\n\n"); if (extra) texto += "\n\n=== Texto pegado ===\n" + extra;
+  const maxImg = S.limits?.images?.maxCount || 0;
+  let imgs = ex.imagenes;
+  if (imgs.length && !maxImg) throw {code:"images_unavailable"};
+  if (imgs.length > maxImg){
+    let trans = "";
+    for (let i=0;i<imgs.length;i+=maxImg){
+      const lote = imgs.slice(i,i+maxImg);
+      setStatus(`Transcribiendo páginas ${i+1} a ${i+lote.length} de ${imgs.length}…`);
+      const r = await S.sample(`Transcribe literalmente todo el texto visible en estas ${lote.length} imágenes de páginas de ${que} (incluye tablas, notas al margen, recuadros de mapas conceptuales, corchetes, asteriscos y palabras deformadas tal como aparecen). Separa cada página con "--- Página N ---" empezando en ${i+1}. No comentes nada más.`, {images: lote, signal});
+      trans += "\n" + r.text;
+    }
+    texto = "=== Transcripción de imágenes ===\n" + trans + "\n\n" + texto;
+    imgs = imgs.slice(0, Math.min(maxImg, 4));
+  }
+  return { ex, texto: texto.slice(0, 150000), imgs };
+}
+
+/* ============ Análisis ============ */
+async function analizar(){
+  const t = T(); if (!t) return;
+  const d = readForm();
+  if (!S.files.length && !d.textoPegado){ setStatus("Cargue al menos una imagen o un documento.", true); return; }
+  if (!S.sample){ setStatus("Claude no está disponible en esta vista. Llene la revisión a mano.", true); return; }
+  S.busy = true; S.ctl = new AbortController(); setStatus("Preparando archivos…"); render();
+  try{
+    const { ex, texto, imgs } = await prepararContenido(S.files, d.textoPegado, S.ctl.signal, "un trabajo universitario de Derecho");
+    const sims = texto.trim().length>200 ? similar(texto, S.editingId) : [];
+    const coinc = sims.length ? sims.map(s=>`- ${s.alumno}${s.grupo?" (grupo "+s.grupo+")":""}: ${Math.round(s.cont*100)} % de frases de 5 palabras compartidas; ejemplos: «${s.ej.join("», «")}»`).join("\n") : "Ninguna detectada en el texto disponible.";
+    setStatus("Claude está revisando el trabajo. Puede tardar uno o dos minutos…");
+    const prompt = buildPrompt(t, { coincidencias: coinc, metadatos: ex.meta.join("\n"), notas: d.notasDocente, entrega: d.entrega,
+      declPres: d.declPres, mapaPres: d.mapaPres, alumno: d.alumno, nImgs: imgs.length, texto });
+    const opts = { signal: S.ctl.signal, modelTier: d.profundidad==="max" ? "complex" : "default", onText: () => setStatus("Claude está escribiendo el análisis…") };
+    if (imgs.length) opts.images = imgs;
+    const j = await S.sample.json(prompt, opts);
+    const transcrito = (j.transcripcion||"").trim();
+    const textoFinal = (transcrito ? transcrito + "\n\n" : "") + ex.texto.join("\n\n") + (d.textoPegado? "\n\n"+d.textoPegado : "");
+    S.sims = textoFinal.trim().length>200 ? similar(textoFinal, S.editingId) : sims;
+    applyAnalysis(j, d, textoFinal, ex);
+    setStatus("Análisis listo. Revise, corrija lo necesario y guarde.");
+  }catch(e){
+    setStatus(errCopy(e), e.code!=="cancelled");
+  }finally{ S.busy=false; S.ctl=null; render(); }
+}
+function applyAnalysis(j, d, texto, ex){
+  const citas = Array.isArray(j.citas) ? j.citas.map(c=>({cita:String(c.cita||""), estado: CITA_EST.includes(c.estado)?c.estado:"no_verificable", comentario:String(c.comentario||"")})) : [];
+  const pq = Array.isArray(j.preguntasClave) ? j.preguntasClave.map(q=>({p:String(q.p||""), estado: PQ_EST.includes(q.estado)?q.estado:"no_visible", comentario:String(q.comentario||"")})) : [];
+  let mapa = j.mapa; mapa = (!mapaOn() || mapa===null || mapa===undefined || mapa==="") ? null : Math.max(0, Math.min(mapaMax(), Number(mapa)));
+  const cal = j.calificacion || {};
+  let nota = Number(cal.nota); nota = isFinite(nota) && cal.nota!==null && cal.nota!=="" ? Math.round(Math.max(1, Math.min(10, nota))*10)/10 : null;
+  S.draft = {
+    ...S.draft, ...d,
+    veredicto: normV(j.veredicto), confianza: j.confianza||"",
+    declaracion: d.declPres==="No" ? "No presentada" : normD(j.declaracion), declaracionDetalle: j.declaracionDetalle||"",
+    mapaPresenta: !mapaOn() || d.mapaPres==="No" ? false : !!j.mapaPresenta, mapa: !mapaOn() || d.mapaPres==="No" ? null : (isNaN(mapa)?null:mapa), mapaNota: mapaOn() ? (j.mapaComentario||"") : "",
+    nota, notaParcial: !!cal.parcial, notaFundamento: String(cal.fundamento||""),
+    notaDesglose: Array.isArray(cal.desglose) ? cal.desglose.map(x=>({parte:String(x.parte||""), obtenido: x.obtenido===null||x.obtenido===undefined?"":x.obtenido, maximo: x.maximo===null||x.maximo===undefined?"":x.maximo, comentario:String(x.comentario||"")})) : [],
+    huellas: (j.huellas||[]).filter(h=>h&&h.evidencia).map(h=>({tipo: HUELLAS[h.tipo]?h.tipo:"asistente", evidencia:String(h.evidencia)})),
+    senalesEstilo: (j.senalesEstilo||[]).map(String), senalesAutoria: (j.senalesAutoria||[]).map(String),
+    citas, preguntasClave: pq, hallazgo: j.hallazgo||"", conclusion: j.conclusion||"",
+    preguntasDefensa: (j.preguntasDefensa||[]).map(String),
+    texto: texto.slice(0, 60000),
+    archivos: S.files.map(it=>({nombre: it.file.name, tipo: fileKind(it.file), paginas: it.paginas||null})),
+    metadatos: ex.meta.join("\n"), analizadoPor: "Claude", analizado: new Date().toISOString()
+  };
+}
+function setStatus(m, err=false){ S.status=m; S.statusErr=err; const el=$("#status"); if(el){ el.textContent=m; el.classList.toggle("err", err); } }
+
+/* ============ Formularios ============ */
+function blankDraft(){ return { alumno:"", carnet:"", entrega:"Impreso", declPres:"Sí", mapaPres:"Sí", notasDocente:"", textoPegado:"", profundidad:"std",
+  veredicto:"", declaracion:"", declaracionDetalle:"", mapaPresenta:true, mapa:null, mapaNota:"", huellas:[], senalesEstilo:[], senalesAutoria:[],
+  citas:[], preguntasClave:[], hallazgo:"", conclusion:"", preguntasDefensa:[], grupo:"", texto:"", archivos:[],
+  nota:null, notaParcial:false, notaFundamento:"", notaDesglose:[] }; }
+function readForm(){
+  const v = id => { const el=document.getElementById(id); return el ? el.value : ""; };
+  const d = S.draft || blankDraft();
+  Object.assign(d, { alumno:v("fAlumno").trim(), carnet:v("fCarnet").trim(), entrega:v("fEntrega")||"Impreso", declPres:v("fDeclPres")||"Sí", mapaPres: mapaOn() ? (v("fMapaPres")||"Sí") : "No aplica",
+    notasDocente:v("fNotas"), textoPegado:v("fTexto"), profundidad:v("fProf")||"std" });
+  if (document.getElementById("rVer")){
+    d.veredicto = v("rVer"); d.declaracion = v("rDecl"); d.declaracionDetalle = v("rDeclDet");
+    const m = v("rMapa"); d.mapa = (!mapaOn() || m==="") ? null : Math.max(0,Math.min(mapaMax(),Number(m))); d.mapaPresenta = d.mapa!==null; d.mapaNota = v("rMapaNota");
+    const nt = v("rNota"); d.nota = nt==="" ? null : Math.round(Math.max(1,Math.min(10,Number(nt.replace(",","."))))*10)/10; d.notaFundamento = v("rNotaFund");
+    d.hallazgo = v("rHall"); d.conclusion = v("rConc"); d.grupo = v("rGrupo").trim().toUpperCase();
+    d.preguntasDefensa = v("rPreg").split("\n").map(s=>s.replace(/^\s*\d+[.)]\s*/,"").trim()).filter(Boolean);
+    d.huellas = [...document.querySelectorAll("[data-h]")].map(r=>({tipo:$("select",r).value, evidencia:$("input",r).value.trim()})).filter(h=>h.evidencia);
+    d.citas = [...document.querySelectorAll("[data-c]")].map(r=>({cita:$("[name=c1]",r).value.trim(), estado:$("[name=c2]",r).value, comentario:$("[name=c3]",r).value.trim()})).filter(c=>c.cita);
+    d.preguntasClave = [...document.querySelectorAll("[data-q]")].map(r=>({p:r.dataset.q, estado:$("select",r).value, comentario:$("input",r).value.trim()}));
+    d.notasDocenteRev = v("rNotas");
+  }
+  S.draft = d; return d;
+}
+async function guardar(){
+  const d = readForm();
+  if (!d.alumno){ setStatus("Escriba el nombre del alumno antes de guardar.", true); return; }
+  if (!d.veredicto){ setStatus("Elija el nivel de indicio antes de guardar.", true); return; }
+  const id = S.editingId || (S.tareaId + "-" + uid());
+  const prev = S.revs[id] || {};
+  const n = prev.n || (Math.max(0, ...revsT().map(r=>r.n||0)) + 1);
+  const rec = {
+    tareaId:S.tareaId, n, alumno:d.alumno, carnet:d.carnet, entrega:d.entrega,
+    veredicto:d.veredicto, confianza:d.confianza||"", declaracion:d.declaracion||"No presentada", declaracionDetalle:d.declaracionDetalle||"",
+    mapaPresenta: d.mapa!==null, mapa:d.mapa, mapaNota:d.mapaNota||"",
+    nota: (d.nota===undefined || (d.nota!==null && isNaN(d.nota))) ? null : d.nota, notaParcial: !!d.notaParcial, notaFundamento: d.notaFundamento||"", notaDesglose: d.notaDesglose||[],
+    huellas:d.huellas||[], senalesEstilo:d.senalesEstilo||[], senalesAutoria:d.senalesAutoria||[],
+    citas:d.citas||[], citasErroneas:(d.citas||[]).filter(c=>CITA_MAL.has(c.estado)).map(c=>({cita:c.cita, problema:c.comentario, tipo:c.estado})),
+    preguntasClave:(d.preguntasClave||[]).filter(q=>q.estado!=="no_visible"||q.comentario), preguntasFalladas:(d.preguntasClave||[]).filter(q=>q.estado==="falla"||q.estado==="no_concluye").map(q=>q.p),
+    grupo:d.grupo||"", hallazgo:d.hallazgo||"", conclusion:d.conclusion||"", preguntasDefensa:d.preguntasDefensa||[],
+    notasDocente:(d.notasDocenteRev ?? d.notasDocente) || "", texto:(d.texto||prev.texto||"").slice(0,60000), archivos:d.archivos?.length?d.archivos:(prev.archivos||[]),
+    metadatos:d.metadatos||prev.metadatos||"", analizadoPor:d.analizadoPor||prev.analizadoPor||"Docente", origen:prev.origen||"",
+    creado:prev.creado||new Date().toISOString(), actualizado:new Date().toISOString()
+  };
+  try{
+    await putRev(id, rec);
+    for (const s of (S.simsAsignar||[])){ if (S.revs[s] && S.revs[s].grupo!==rec.grupo && rec.grupo){ await putRev(s, {...S.revs[s], grupo:rec.grupo}); } }
+    S.simsAsignar = [];
+    toast("Revisión de " + rec.alumno + " guardada.");
+    S.draft=null; S.editingId=null; S.files=[]; S.sims=[]; setStatus(""); render();
+  }catch(e){ setStatus("No se guardó: " + (e.code==="invalid_argument" ? "su nivel de acceso no permite escribir aquí." : e.code==="quota_exceeded" ? "el almacén está lleno; elimine revisiones antiguas." : "intente de nuevo."), true); }
+}
+function editar(id){
+  const r = S.revs[id]; if(!r) return;
+  S.editingId = id; S.files=[]; S.sims = r.texto ? similar(r.texto, id) : [];
+  const citas = r.citas?.length ? r.citas : (r.citasErroneas||[]).map(c=>({cita:c.cita, estado:c.tipo, comentario:c.problema}));
+  const pq = r.preguntasClave?.length ? r.preguntasClave : (r.preguntasFalladas||[]).map(p=>({p, estado:"falla", comentario:""}));
+  S.draft = {...blankDraft(), ...r, citas, preguntasClave:pq, declPres: r.declaracion==="No presentada"?"No":"Sí", mapaPres: r.mapaPresenta===false?"No":"Sí", notasDocenteRev:r.notasDocente||""};
+  S.view="revisar"; setStatus(""); render(); window.scrollTo({top:0});
+}
+
+/* ============ Estadística ============ */
+function wilson(k,n,z=1.96){ if(!n) return [0,0]; const p=k/n, d=1+z*z/n, c=(p+z*z/(2*n))/d, h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d; return [Math.max(0,c-h), Math.min(1,c+h)]; }
+function stats(rows){
+  const n = rows.length;
+  const cnt = v => rows.filter(r=>r.veredicto===v).length;
+  const dist = VERED.map(v=>({v, k:cnt(v)}));
+  const groups = autoGroups(rows);
+  const enGrupo = new Set(groups.flatMap(g=>g.members.map(m=>m.id)));
+  const huella = rows.filter(r=>(r.huellas||[]).length).length;
+  const hFreq = Object.keys(HUELLAS).map(k=>({k, n:HUELLAS[k].n, c: rows.filter(r=>(r.huellas||[]).some(h=>h.tipo===k)).length})).sort((a,b)=>b.c-a.c);
+  const citasGraves = rows.filter(r=>(r.citasErroneas||[]).some(c=>c.tipo==="derogada"||c.tipo==="inexistente")).length;
+  const citasMal = rows.filter(r=>(r.citasErroneas||[]).length).length;
+  const pqF = {}; rows.forEach(r=>(r.preguntasFalladas||[]).forEach(p=>pqF[p]=(pqF[p]||0)+1));
+  const pqList = Object.entries(pqF).map(([p,c])=>({p,c})).sort((a,b)=>b.c-a.c);
+  const cross = DECLS.map(dc=>({d:dc, vals: VERED.map(v=>rows.filter(r=>r.declaracion===dc && r.veredicto===v).length)}));
+  const mapas = mapaOn() ? rows.filter(r=>r.mapa!==null && r.mapa!==undefined) : [];
+  const notas = rows.filter(r=>r.nota!==null && r.nota!==undefined && r.nota!=="").map(r=>Number(r.nota));
+  const notaProm = notas.length ? notas.reduce((a,b)=>a+b,0)/notas.length : null;
+  const notaDist = [["Menos de 6",x=>x<6],["6 a 6,9",x=>x>=6&&x<7],["7 a 7,9",x=>x>=7&&x<8],["8 a 8,9",x=>x>=8&&x<9],["9 a 10",x=>x>=9]].map(([l,f])=>({l, k:notas.filter(f).length}));
+  const notaPorVer = VERED.map(v=>{ const xs=rows.filter(r=>r.veredicto===v && r.nota!==null && r.nota!==undefined && r.nota!=="").map(r=>Number(r.nota)); return {v, n:xs.length, prom: xs.length? xs.reduce((a,b)=>a+b,0)/xs.length : null}; });
+  const mapaProm = mapas.length ? mapas.reduce((s,r)=>s+Number(r.mapa),0)/mapas.length : null;
+  const k = { alto:cnt("Alto"), altoMA:cnt("Alto")+cnt("Medio–alto"), medioSup:cnt("Alto")+cnt("Medio–alto")+cnt("Medio"),
+    huella, grupo:enGrupo.size, noDecl: rows.filter(r=>r.declaracion==="No presentada").length,
+    insuf: rows.filter(r=>DECL_INSUF.has(r.declaracion)).length, citasGraves, citasMal, sinMapa: mapaOn() ? rows.filter(r=>r.mapa===null||r.mapa===undefined).length : 0 };
+  const measures = [
+    ["Indicio medio o superior", k.medioSup], ["Indicio alto o medio–alto", k.altoMA], ["Indicio alto", k.alto],
+    ["Huellas objetivas de la herramienta", k.huella], ["En un grupo con fuente común", k.grupo],
+    ["Declaración no presentada", k.noDecl], ["Declaración insuficiente o ausente", k.insuf], ["Citas derogadas o inexistentes", k.citasGraves]
+  ].concat(pqList.slice(0,3).map(q=>[`${q.p} mal resuelta o sin concluir`, q.c])).map(([m,c])=>{ const [lo,hi]=wilson(c,n); return {m, c, p:n?c/n:0, lo, hi}; });
+  const altoSinDecl = rows.filter(r=>r.declaracion==="No presentada" && r.veredicto==="Alto").length;
+  const declaro = rows.filter(r=>String(r.declaracion||"").startsWith("Declaró sí"));
+  const altoDecl = declaro.filter(r=>r.veredicto==="Alto").length;
+  return { n, dist, groups, k, hFreq, pqList, cross, mapaProm, mapasN:mapas.length, measures, altoSinDecl, declaroN:declaro.length, altoDecl,
+    notaProm, notasN:notas.length, notaDist, notaPorVer, aprobados: notas.filter(x=>x>=6).length };
+}
+const fmtP = x => Math.round(x*100) + " %";
+function autoConclusiones(st){
+  const {n,k} = st; if (!n) return [];
+  const out = [];
+  out.push(`${k.alto} de ${n} trabajos (${pct(k.alto,n)}) presentan indicio alto de uso de IA y ${k.medioSup} (${pct(k.medioSup,n)}) indicio medio o superior. En un grupo comparable cabría esperar entre ${fmtP(wilson(k.alto,n)[0])} y ${fmtP(wilson(k.alto,n)[1])} de trabajos con indicio alto (IC 95 %, Wilson).`);
+  const top = st.hFreq.filter(h=>h.c);
+  out.push(k.huella ? `La evidencia más defendible es objetiva: ${k.huella} trabajos (${pct(k.huella,n)}) conservan huellas de la herramienta; la más frecuente es «${top[0].n}» (${top[0].c}).` : "Ningún trabajo conserva huellas objetivas de la herramienta; los indicios descansan en señales de estilo y en errores jurídicos.");
+  if (st.groups.length) out.push(`${k.grupo} alumnos (${pct(k.grupo,n)}) comparten texto o mapa con al menos un compañero, en ${st.groups.length} ${st.groups.length===1?"grupo":"grupos"}. Compartir el mismo error jurídico es la prueba más sólida de fuente común.`);
+  out.push(`${k.insuf} de ${n} alumnos (${pct(k.insuf,n)}) no presentaron declaración, la dejaron ambigua o declararon menos de lo observado. Hay indicio alto en ${st.altoSinDecl} de ${k.noDecl} sin declaración y en ${st.altoDecl} de ${st.declaroN} que declararon: la declaración no predice el uso; separa la falta de integridad del uso permitido.`);
+  if (st.pqList.length || k.citasGraves) out.push(`La IA falló en lo que la tarea medía: ${st.pqList.slice(0,3).map(q=>`${q.p} (${q.c})`).join(", ") || "—"} fueron las preguntas clave peor resueltas${k.citasGraves?`, y ${k.citasGraves} alumnos citaron artículos derogados o inexistentes`:""}.`);
+  const bajos = st.dist.filter(d=>d.v==="Bajo"||d.v==="Bajo–medio").reduce((s,d)=>s+d.k,0);
+  out.push(bajos ? `${bajos} trabajos muestran autoría propia clara o mayoritaria; sus problemas son de comprensión, no de integridad.` : "Ningún trabajo muestra autoría propia clara.");
+  return out;
+}
+const DEFAULT_RECOM = [
+  "Defensa oral antes de cualquier sanción, con las preguntas de cada ficha. La IA no es detectable con certeza; la incapacidad de explicar lo escrito sí es verificable.",
+  "Entrevistar por separado y con las mismas preguntas a los integrantes de cada grupo con fuente común. Si uno elaboró el material y otro lo copió, la responsabilidad no es igual.",
+  "Tratar aparte los casos de declaración negativa con indicio alto: son los casos más claros de posible declaración falsa.",
+  "Separar tres consecuencias: incumplimiento formal (declaración o mapa no presentados), insuficiencia por respuestas idénticas y calidad jurídica (citas erróneas, conclusiones evasivas).",
+  "Para próximas tareas: pedir el historial o los prompts usados, una parte escrita en clase y la página del Código de cada artículo citado."
+];
+
+/* ============ Render ============ */
+function renderSoft(){
+  // Un cambio de datos no debe borrar lo que el docente está escribiendo
+  if (document.getElementById("fAlumno")) readForm();
+  if (document.getElementById("iConc")) { S.repConcl = $("#iConc").value; S.repRecom = $("#iRec").value; }
+  if (S.view==="criterios" && document.getElementById("cNombre") && T()) { renderHeader(); return; }
+  render();
+}
+function renderHeader(){
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-current", b.dataset.view===S.view?"page":"false"));
+  const sel = $("#tareaSel");
+  const ids = Object.keys(S.tareas).sort((a,b)=>String(S.tareas[b].creado||"").localeCompare(String(S.tareas[a].creado||"")));
+  sel.innerHTML = ids.length ? ids.map(id=>`<option value="${esc(id)}"${id===S.tareaId?" selected":""}>${esc(S.tareas[id].nombre)}${S.tareas[id].ciclo?" · "+esc(S.tareas[id].ciclo):""}</option>`).join("") : `<option value="">Sin tareas</option>`;
+}
+function render(){
+  renderHeader();
+  const app = $("#app");
+  const keepScroll = window.scrollY;
+  if (!S.ready){ app.innerHTML = `<p class="muted">Conectando con el almacén de revisiones…</p>`; return; }
+  const banner = S.store==="local" ? `<p class="banner">Modo demostración: la tarea y las revisiones son ficticias y se guardan solo en este navegador. El análisis con Claude funciona al abrir la herramienta en claude.ai; aquí puede llenar o editar revisiones a mano.</p>` : "";
+  if (!T()){ app.innerHTML = banner + emptyTareas(); return; }
+  const v = S.view;
+  app.innerHTML = banner + (v==="revisar" ? viewRevisar() : v==="resultados" ? viewResultados() : v==="criterios" ? viewCriterios() : viewInformes());
+  window.scrollTo({top:keepScroll});
+}
+function emptyTareas(){
+  return `<div class="empty"><h2>Aún no hay tareas</h2><p>Cree una tarea con sus criterios: preguntas clave, legislación verificada y requisitos formales. Después podrá cargar los trabajos de cada alumno.</p><div><button class="btn primary" data-act="nuevaTarea">Crear la primera tarea</button></div></div>`;
+}
+function vpill(v){ return v ? `<span class="pill vx v-${esc(v)}">${esc(v)}</span>` : `<span class="muted small">Sin nivel</span>`; }
+
+function viewRevisar(){
+  const d = S.draft || blankDraft(); const t = T();
+  const editing = S.editingId ? `<span class="chip">Editando revisión n.º ${esc(S.revs[S.editingId]?.n||"")}</span>` : "";
+  const filesHtml = S.files.map((it,i)=>`<div class="file">${it.thumb?`<img src="${it.thumb}" alt="">`:`<span class="ic">${esc(fileKind(it.file).toUpperCase())}</span>`}<span class="nm">${esc(it.file.name)} <span class="muted small">${Math.round(it.file.size/1024)} KB</span></span><button class="btn ghost sm" data-act="quitar" data-i="${i}" aria-label="Quitar ${esc(it.file.name)}">Quitar</button></div>`).join("");
+  const imgsOk = !!S.limits?.images;
+  const left = `<section class="card" aria-labelledby="hTrab">
+    <div class="sect-head"><h2 id="hTrab">Trabajo a revisar</h2>${editing}</div>
+    <div class="row"><label class="f">Alumno<input id="fAlumno" type="text" value="${esc(d.alumno)}" placeholder="Nombre completo"></label>
+      <label class="f" style="flex:0 1 140px">Carnet<input id="fCarnet" type="text" value="${esc(d.carnet)}"></label></div>
+    <div class="row">
+      <label class="f">Entrega<select id="fEntrega">${["Impreso","Digital"].map(x=>`<option${d.entrega===x?" selected":""}>${x}</option>`).join("")}</select></label>
+      <label class="f">¿Presentó declaración?<select id="fDeclPres">${["Sí","No"].map(x=>`<option${d.declPres===x?" selected":""}>${x}</option>`).join("")}</select></label>
+      ${mapaOn(t)?`<label class="f">¿Presentó mapa?<select id="fMapaPres">${["Sí","No"].map(x=>`<option${d.mapaPres===x?" selected":""}>${x}</option>`).join("")}</select></label>`:""}
+    </div>
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Cargar archivos del trabajo">
+      <strong>Arrastre aquí las fotos o los documentos</strong>
+      <span class="small muted">Fotos de páginas (JPG, PNG), PDF completos (también escaneados), Word (.docx) o texto. ${imgsOk?`Hasta ${S.limits.images.maxCount} imágenes por envío; si hay más, se transcriben por lotes.`:"Las imágenes requieren que Claude esté disponible en esta vista."}</span>
+      <input id="fFiles" type="file" multiple accept="image/*,.pdf,.docx,.txt,.md" hidden>
+    </div>
+    ${filesHtml?`<div class="files">${filesHtml}</div>`:""}
+    <label class="f">Texto pegado (opcional)<textarea id="fTexto" placeholder="Pegue aquí respuestas digitadas o texto copiado del trabajo">${esc(d.textoPegado)}</textarea></label>
+    <label class="f">Observaciones del docente<textarea id="fNotas" placeholder="Ej.: no presenta la declaración; el mapa se entregó aparte">${esc(d.notasDocente)}</textarea></label>
+    <div class="row">
+      <label class="f" style="flex:0 1 220px">Profundidad<select id="fProf"><option value="std"${d.profundidad!=="max"?" selected":""}>Estándar</option><option value="max"${d.profundidad==="max"?" selected":""}>Máxima (más lenta)</option></select></label>
+      <div class="row" style="align-self:end">
+        ${S.busy?`<button class="btn" data-act="detener">Detener</button>`:`<button class="btn accent" data-act="analizar"${S.sample?"":" disabled"}>Analizar con Claude</button>`}
+        <button class="btn" data-act="manual"${S.busy?" disabled":""}>Revisión manual</button>
+      </div>
+    </div>
+    <p id="status" class="status${S.statusErr?" err":""}" role="status" aria-live="polite">${esc(S.status)}</p>
+  </section>`;
+  return `<div class="grid2">${left}${S.draft && (S.draft.veredicto || S.draft._manual || S.editingId) ? editor(d, t) : guia(t)}</div>`;
+}
+function guia(t){
+  const n = revsT().length;
+  return `<section class="card" aria-labelledby="hGuia"><h2 id="hGuia">Cómo se revisa cada trabajo</h2>
+    <ol class="stack small" style="margin:0;padding-left:20px">
+      <li>Cargue la muestra del trabajo: carátula, teoría, un caso práctico${mapaOn(t)?", el mapa":""} y la declaración; o el documento digital completo.</li>
+      <li>Claude coteja las citas con la legislación verificada de <strong>${esc(t.nombre)}</strong>, busca huellas objetivas, compara el texto con los ${n} trabajos ya revisados y sugiere una calificación de 1 a 10 según la rúbrica.</li>
+      <li>Usted corrige el resultado y guarda. Ningún nivel de indicio es una sanción: se confirma o descarta en la defensa oral.</li>
+    </ol>
+    <div class="stack"><h3>Escala de indicio</h3><div class="scale">${VERED.map(v=>`<div>${vpill(v)}<span class="muted">${esc(VDESC[v])}</span></div>`).join("")}</div></div>
+    <div class="stack"><h3>Huellas objetivas</h3><div class="scale">${Object.values(HUELLAS).map(h=>`<div><strong class="small">${esc(h.n)}</strong><span class="muted">${esc(h.ej)}</span></div>`).join("")}</div></div>
+  </section>`;
+}
+function editor(d, t){
+  const opt = (arr, cur) => arr.map(x=>`<option${x===cur?" selected":""}>${esc(x)}</option>`).join("");
+  const keys = (t.preguntasClave||[]).map(q=>q.p);
+  const pqMap = Object.fromEntries((d.preguntasClave||[]).map(q=>[q.p,q]));
+  const allQ = [...new Set([...keys, ...Object.keys(pqMap)])];
+  const sims = S.sims.length ? `<div class="sim"><strong>Coincide con otros trabajos de esta tarea</strong>${S.sims.map(s=>`<div>${esc(s.alumno)}${s.grupo?` · grupo ${esc(s.grupo)}`:""}: <span class="mono">${Math.round(s.cont*100)} %</span> de frases compartidas <span class="muted">(«${esc(s.ej[0]||"")}»)</span> <button class="btn sm" data-act="asignarGrupo" data-id="${esc(s.id)}">Mismo grupo</button></div>`).join("")}</div>` : "";
+  return `<section class="card" aria-labelledby="hRes">
+    <div class="sect-head"><h2 id="hRes">Resultado ${d.alumno?"· "+esc(d.alumno):""}</h2>${d.analizadoPor==="Claude"?`<span class="chip">Propuesto por Claude${d.confianza?` · confianza ${esc(d.confianza)}`:""}</span>`:""}</div>
+    ${sims}
+    <div class="row">
+      <label class="f">Nivel de indicio<select id="rVer"><option value="">Elegir…</option>${opt(VERED, d.veredicto)}</select></label>
+      <label class="f">Declaración de IA<select id="rDecl">${opt(DECLS, d.declaracion||(d.declPres==="No"?"No presentada":""))}</select></label>
+      ${mapaOn(t)?`<label class="f" style="flex:0 1 110px">Mapa /${mapaMax(t)}<input id="rMapa" type="number" min="0" max="${mapaMax(t)}" step="0.5" value="${d.mapa===null||d.mapa===undefined?"":esc(d.mapa)}" placeholder="No"></label>`:""}
+      <label class="f" style="flex:0 1 90px">Grupo<input id="rGrupo" type="text" maxlength="3" value="${esc(d.grupo||"")}" placeholder="—"></label>
+    </div>
+    <label class="f">Detalle de la declaración<input id="rDeclDet" type="text" value="${esc(d.declaracionDetalle||"")}"></label>
+    ${mapaOn(t)?`<label class="f">Comentario del mapa<input id="rMapaNota" type="text" value="${esc(d.mapaNota||"")}"></label>`:""}
+    <div class="nota-box">
+      <div class="row" style="align-items:end">
+        <label class="f" style="flex:0 1 150px">Calificación sugerida (1–10)<input id="rNota" type="number" min="1" max="10" step="0.1" value="${d.nota===null||d.nota===undefined?"":esc(d.nota)}" placeholder="—" class="mono"></label>
+        ${d.notaParcial?`<span class="chip">Calculada sobre la muestra visible</span>`:""}
+      </div>
+      ${(d.notaDesglose||[]).length?`<div class="tscroll"><table><thead><tr><th>Parte</th><th class="num">Obtenido</th><th class="num">Máximo</th><th>Comentario</th></tr></thead><tbody>${d.notaDesglose.map(x=>`<tr><td>${esc(x.parte)}</td><td class="num">${esc(x.obtenido)}</td><td class="num">${esc(x.maximo)}</td><td class="small">${esc(x.comentario)}</td></tr>`).join("")}</tbody></table></div>`:""}
+      <label class="f">Fundamento de la calificación<textarea id="rNotaFund" rows="3">${esc(d.notaFundamento||"")}</textarea></label>
+    </div>
+    <label class="f">Hallazgo principal<input id="rHall" type="text" value="${esc(d.hallazgo||"")}"></label>
+    <label class="f">Conclusión<textarea id="rConc" rows="5">${esc(d.conclusion||"")}</textarea></label>
+    <div class="stack"><div class="sect-head"><h3>Huellas objetivas</h3><button class="btn sm" data-act="addH">Agregar huella</button></div>
+      <div class="lst">${(d.huellas||[]).map((h,i)=>`<div class="lrow" data-h="${i}"><select aria-label="Tipo de huella">${Object.entries(HUELLAS).map(([k,v])=>`<option value="${k}"${k===h.tipo?" selected":""}>${esc(v.n)}</option>`).join("")}</select><input type="text" aria-label="Evidencia" value="${esc(h.evidencia)}" placeholder="Cita literal"><button class="btn ghost sm" data-act="delH" data-i="${i}">Quitar</button></div>`).join("") || `<p class="small muted">Sin huellas objetivas registradas.</p>`}</div></div>
+    <div class="stack"><div class="sect-head"><h3>Citas normativas</h3><button class="btn sm" data-act="addC">Agregar cita</button></div>
+      <div class="lst">${(d.citas||[]).map((c,i)=>`<div class="lrow c3" data-c="${i}"><input name="c1" type="text" aria-label="Cita" value="${esc(c.cita)}" class="mono"><select name="c2" aria-label="Estado">${CITA_EST.map(x=>`<option value="${x}"${x===c.estado?" selected":""}>${x.replace("_"," ")}</option>`).join("")}</select><input name="c3" type="text" aria-label="Comentario" value="${esc(c.comentario)}"><button class="btn ghost sm" data-act="delC" data-i="${i}">Quitar</button></div>`).join("") || `<p class="small muted">Sin citas registradas.</p>`}</div></div>
+    ${allQ.length?`<div class="stack"><h3>Preguntas clave</h3><div class="lst">${allQ.map(p=>{ const q=pqMap[p]||{estado:"no_visible",comentario:""}; return `<div class="lrow" data-q="${esc(p)}"><span class="mono">${esc(p)} <select aria-label="Estado de ${esc(p)}">${PQ_EST.map(x=>`<option value="${x}"${x===q.estado?" selected":""}>${x.replace("_"," ")}</option>`).join("")}</select></span><input type="text" aria-label="Comentario ${esc(p)}" value="${esc(q.comentario)}"><span></span></div>`; }).join("")}</div></div>`:""}
+    <label class="f">Preguntas para la defensa oral (una por línea)<textarea id="rPreg" rows="4">${esc((d.preguntasDefensa||[]).join("\n"))}</textarea></label>
+    ${(d.senalesEstilo||[]).length||(d.senalesAutoria||[]).length?`<details class="sec"><summary>Señales de estilo y de autoría propia</summary><div class="cols3" style="margin-top:8px"><div class="small"><strong>Estilo</strong><ul>${(d.senalesEstilo||[]).map(s=>`<li>${esc(s)}</li>`).join("")}</ul></div><div class="small"><strong>Autoría propia</strong><ul>${(d.senalesAutoria||[]).map(s=>`<li>${esc(s)}</li>`).join("")}</ul></div></div></details>`:""}
+    <label class="f">Notas internas del docente<textarea id="rNotas" rows="2">${esc(d.notasDocenteRev ?? d.notasDocente ?? "")}</textarea></label>
+    <div class="row"><button class="btn primary" data-act="guardar">Guardar revisión</button><button class="btn ghost" data-act="descartar">Descartar</button>
+      ${S.editingId?(S.delArm===S.editingId?`<button class="btn danger" data-act="borrarOk">Confirmar eliminación</button>`:`<button class="btn ghost" data-act="borrar">Eliminar</button>`):""}</div>
+  </section>`;
+}
+
+function barsHtml(items, total){
+  const max = Math.max(1, ...items.map(i=>i.k));
+  return `<div class="bars">${items.map(i=>`<div class="bar"><span>${esc(i.label)}</span><span class="tr"><span class="fl" style="display:block;width:${(100*i.k/max).toFixed(1)}%;background:${i.color}"></span></span><span class="mono">${i.k}</span></div>`).join("")}</div>`;
+}
+function viewResultados(){
+  const rows = revsT(); const st = stats(rows); const t = T();
+  if (!rows.length) return `<div class="empty"><h2>Sin revisiones todavía</h2><p>Las estadísticas aparecen cuando guarde la primera revisión de <strong>${esc(t.nombre)}</strong>.</p><div><button class="btn primary" data-view="revisar">Revisar un trabajo</button></div></div>`;
+  const {n,k} = st; const [lo,hi] = wilson(k.alto,n);
+  const vc = {"Alto":"var(--v1)","Medio–alto":"var(--v2)","Medio":"var(--v3)","Bajo–medio":"var(--v4)","Bajo":"var(--v5)"};
+  const maxCell = Math.max(1, ...st.cross.flatMap(c=>c.vals));
+  return `<div class="stack" style="gap:20px">
+  <div class="sect-head"><div><h2>${esc(t.nombre)}</h2><p class="muted small">${esc(t.materia)} · ${esc(t.institucion)} · ${esc(t.ciclo||"")} · ${n} trabajos revisados</p></div></div>
+  <div class="kpis">
+    <div class="kpi hi"><b>${pct(k.alto,n)}</b><span>indicio alto (${k.alto} de ${n}); IC 95 %: ${fmtP(lo)}–${fmtP(hi)}</span></div>
+    <div class="kpi"><b>${pct(k.medioSup,n)}</b><span>indicio medio o superior (${k.medioSup})</span></div>
+    <div class="kpi"><b>${pct(k.huella,n)}</b><span>con huellas objetivas (${k.huella})</span></div>
+    <div class="kpi"><b>${pct(k.grupo,n)}</b><span>en grupos con fuente común (${k.grupo}, ${st.groups.length} grupos)</span></div>
+    <div class="kpi"><b>${pct(k.insuf,n)}</b><span>declaración ausente o insuficiente (${k.insuf})</span></div>
+    ${st.notasN?`<div class="kpi"><b>${fmtNota(st.notaProm)}</b><span>nota sugerida promedio (${st.notasN} calificados; ${st.aprobados} con 6 o más)</span></div>`:""}
+  </div>
+  ${st.notasN?`<section class="card"><h3>Calificación sugerida</h3><div class="cols3"><div>${barsHtml(st.notaDist.map(x=>({label:x.l,k:x.k,color:"var(--ink)"})))}</div>
+    <div class="tscroll"><table><thead><tr><th>Indicio</th><th class="num">Calificados</th><th class="num">Nota promedio</th></tr></thead><tbody>${st.notaPorVer.filter(x=>x.n).map(x=>`<tr><td>${vpill(x.v)}</td><td class="num">${x.n}</td><td class="num">${fmtNota(x.prom)}</td></tr>`).join("")}</tbody></table></div></div>
+    <p class="small muted">Notas propuestas por Claude y ajustadas por el docente según la rúbrica. El indicio de IA no reduce la nota por sí solo.</p></section>`:""}
+  <div class="cols3">
+    <section class="card"><h3>Alumnos por nivel de indicio</h3>${barsHtml(st.dist.map(d=>({label:d.v,k:d.k,color:vc[d.v]})))}</section>
+    <section class="card"><h3>Huellas objetivas por tipo</h3>${barsHtml(st.hFreq.map(h=>({label:h.n.replace(" o norma inexistente","").replace("Instrucciones o notas del asistente","Notas del asistente"),k:h.c,color:"var(--accent)"})))}</section>
+    <section class="card"><h3>Preguntas clave peor resueltas</h3>${st.pqList.length?barsHtml(st.pqList.slice(0,6).map(q=>({label:q.p,k:q.c,color:"var(--ink)"}))):`<p class="small muted">Sin registros de preguntas falladas.</p>`}</section>
+  </div>
+  <section class="card"><h3>Declaración frente al indicio</h3>
+    <div class="tscroll"><table class="heat"><thead><tr><th>Declaración</th>${VERED.map(v=>`<th class="num">${esc(v)}</th>`).join("")}<th class="num">Total</th></tr></thead><tbody>
+    ${st.cross.map(c=>`<tr><td>${esc(c.d)}</td>${c.vals.map(x=>`<td class="c" style="background:color-mix(in srgb, var(--accent) ${Math.round(70*x/maxCell)}%, transparent)">${x||""}</td>`).join("")}<td class="num">${c.vals.reduce((a,b)=>a+b,0)}</td></tr>`).join("")}
+    </tbody></table></div></section>
+  <section class="card"><h3>Proyección con intervalos de confianza</h3><p class="small muted">Si este grupo es representativo de otros que hagan la misma tarea con las mismas reglas (método de Wilson, n = ${n}).</p>
+    <div class="tscroll"><table><thead><tr><th>Medida</th><th class="num">Alumnos</th><th class="num">Proporción</th><th class="num">IC 95 %</th><th class="num">Por cada 10 trabajos</th></tr></thead><tbody>
+    ${st.measures.map(m=>`<tr><td>${esc(m.m)}</td><td class="num">${m.c} de ${n}</td><td class="num">${fmtP(m.p)}</td><td class="num">${fmtP(m.lo)}–${fmtP(m.hi)}</td><td class="num">${(m.lo*10).toFixed(1).replace(".",",")} a ${(m.hi*10).toFixed(1).replace(".",",")}</td></tr>`).join("")}
+    </tbody></table></div></section>
+  ${st.groups.length?`<section class="card"><h3>Grupos con fuente común</h3><div class="tscroll"><table><thead><tr><th>Grupo</th><th>Alumnos</th><th>Origen</th></tr></thead><tbody>${st.groups.map(g=>`<tr><td class="mono">${esc(g.label)}</td><td>${g.members.map(m=>esc(m.alumno)).join(" · ")}</td><td class="small muted">${g.auto?"Detectado por similitud de texto":"Asignado por el docente"}</td></tr>`).join("")}</tbody></table></div></section>`:""}
+  <section class="card"><div class="sect-head"><h3>Resultados por alumno</h3><span class="small muted">Toque una fila para abrir la revisión</span></div>
+    <div class="tscroll"><table><thead><tr><th class="num">#</th><th>Alumno</th><th>Indicio</th><th>Declaración</th>${mapaOn(t)?`<th class="num">Mapa</th>`:""}<th class="num">Nota</th><th>Grupo</th><th>Hallazgo principal</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr class="clk" data-edit="${esc(r.id)}" tabindex="0"><td class="num">${r.n||""}</td><td>${esc(r.alumno)}<div class="small muted">${esc(r.carnet||"")}</div></td><td>${vpill(r.veredicto)}</td><td class="small">${esc(r.declaracion)}</td>${mapaOn(t)?`<td class="num">${r.mapa===null||r.mapa===undefined?"—":esc(r.mapa)}</td>`:""}<td class="num mono">${fmtNota(r.nota)}</td><td class="mono">${esc(r.grupo||"")}</td><td class="small">${esc(r.hallazgo||"")}</td></tr>`).join("")}
+    </tbody></table></div></section>
+  </div>`;
+}
+
+function viewCriterios(){
+  const t = S.critDraft || T();
+  const cf = S.critFiles.map((it,i)=>`<div class="file">${it.thumb?`<img src="${it.thumb}" alt="">`:`<span class="ic">${esc(fileKind(it.file).toUpperCase())}</span>`}<span class="nm">${esc(it.file.name)}</span><button class="btn ghost sm" data-act="quitarC" data-i="${i}" aria-label="Quitar ${esc(it.file.name)}">Quitar</button></div>`).join("");
+  const pk = (t.preguntasClave||[]).map(q=>`${q.p} | ${q.respuesta} | ${q.norma}`).join("\n");
+  const et = (t.erroresTipicos||[]).map(e=>`${e.ia} | ${e.ley}`).join("\n");
+  return `<div class="stack" style="gap:20px">
+  <div class="sect-head"><div><h2>Criterios de la tarea</h2><p class="small muted">Claude usa estos criterios en cada análisis y en la calificación sugerida. Ajústelos antes de revisar una tarea nueva.</p></div></div>
+  ${S.critDraft?`<p class="banner">Hay una propuesta de criterios sin guardar. Revise sobre todo las respuestas clave y las normas, y pulse <strong>Guardar criterios</strong>.</p>`:""}
+  <section class="card" aria-labelledby="hInstr">
+    <div class="sect-head"><h3 id="hInstr">Cargar las instrucciones de la tarea</h3><span class="small muted">PDF, Word, texto o fotos del enunciado</span></div>
+    <div class="drop" id="cDrop" data-target="crit" tabindex="0" role="button" aria-label="Cargar el archivo de instrucciones">
+      <strong>Arrastre aquí el enunciado de la tarea</strong>
+      <span class="small muted">Claude extrae el enunciado, los requisitos (declaración, mapa), la rúbrica y los puntajes, y propone las respuestas clave, las normas aplicables y los errores típicos de la IA. Nada se guarda hasta que usted lo apruebe.</span>
+      <input id="cFiles" type="file" multiple accept="image/*,.pdf,.docx,.txt,.md" hidden>
+    </div>
+    ${cf?`<div class="files">${cf}</div>`:""}
+    <div class="row">${S.busy?`<button class="btn" data-act="detener">Detener</button>`:`<button class="btn accent" data-act="genCrit"${S.sample&&S.critFiles.length?"":" disabled"}>Generar criterios con Claude</button>`}
+      ${S.critDraft?`<button class="btn ghost" data-act="descartarCrit">Descartar propuesta</button>`:""}</div>
+    <p id="status" class="status${S.statusErr?" err":""}" role="status" aria-live="polite">${esc(S.status)}</p>
+  </section>
+  <div class="grid2">
+  <section class="card"><h3>Datos generales</h3>
+    <label class="f">Nombre de la tarea<input id="cNombre" type="text" value="${esc(t.nombre)}"></label>
+    <div class="row"><label class="f">Materia<input id="cMateria" type="text" value="${esc(t.materia)}"></label><label class="f">Ciclo<input id="cCiclo" type="text" value="${esc(t.ciclo)}"></label></div>
+    <div class="row"><label class="f">Institución<input id="cInst" type="text" value="${esc(t.institucion)}"></label><label class="f">Docente<input id="cDoc" type="text" value="${esc(t.docente)}"></label></div>
+    <div class="row"><label class="f">Declaración de IA<select id="cReqD"><option value="1"${t.reqDeclaracion?" selected":""}>Obligatoria</option><option value="0"${!t.reqDeclaracion?" selected":""}>No exigida</option></select></label>
+      <label class="f">Mapa conceptual<select id="cReqM"><option value="1"${t.reqMapa!==false?" selected":""}>Se exige</option><option value="0"${t.reqMapa===false?" selected":""}>No aplica en esta tarea</option></select></label>
+      <label class="f" style="flex:0 1 120px">Puntos del mapa<input id="cMapaMax" type="number" min="1" max="100" step="1" value="${esc(t.mapaMax||8)}"></label></div>
+    <label class="f">Rúbrica del mapa<input id="cRub" type="text" value="${esc(t.rubricaMapa)}"></label>
+    <label class="f">Rúbrica de calificación (partes, puntajes y criterios con su peso)<textarea id="cRubCal" rows="7" class="small" placeholder="Ej.: Teoría 30 · Casos 50 · Análisis crítico 20. Criterios: identificación del problema 20 %, fundamento normativo 30 %…">${esc(t.rubricaCalificacion||"")}</textarea></label>
+    <label class="f" style="max-width:220px">Escala de la nota<input id="cEscala" type="text" value="${esc(t.escala||"1 a 10")}"></label>
+    <label class="f">Instrucciones o enunciado de la tarea<textarea id="cInstr" rows="8" placeholder="Pegue el enunciado, los casos y las preguntas">${esc(t.instrucciones)}</textarea></label>
+  </section>
+  <section class="card"><h3>Base normativa y respuestas</h3>
+    <label class="f">Respuestas clave (una por línea: pregunta | respuesta | norma)<textarea id="cPK" rows="7" class="mono small">${esc(pk)}</textarea></label>
+    <label class="f">Legislación verificada<textarea id="cNormas" rows="9" class="small">${esc(t.normasVerificadas)}</textarea></label>
+    <label class="f">Artículos derogados, inexistentes o mal usados<textarea id="cCitas" rows="3" class="small">${esc(t.citasProblema)}</textarea></label>
+    <label class="f">Errores típicos de la IA (una por línea: lo que escribe la IA | lo que dice la ley)<textarea id="cErr" rows="5" class="small">${esc(et)}</textarea></label>
+  </section></div>
+  <div class="row"><button class="btn primary" data-act="guardarCrit">Guardar criterios</button><span class="small muted">Los cambios no alteran las revisiones ya guardadas.</span></div>
+  </div>`;
+}
+function readCrit(){
+  const v = id => document.getElementById(id).value;
+  return {...(S.critDraft || T()),
+    nombre:v("cNombre").trim()||"Tarea sin nombre", materia:v("cMateria").trim(), ciclo:v("cCiclo").trim(), institucion:v("cInst").trim(), docente:v("cDoc").trim(),
+    reqDeclaracion:v("cReqD")==="1", reqMapa:v("cReqM")==="1", mapaMax: Math.max(1, Number(v("cMapaMax"))||8), rubricaMapa:v("cRub").trim(), instrucciones:v("cInstr"),
+    rubricaCalificacion:v("cRubCal"), escala:v("cEscala").trim()||"1 a 10",
+    preguntasClave: v("cPK").split("\n").map(l=>l.split("|").map(s=>s.trim())).filter(a=>a[0]).map(a=>({p:a[0], respuesta:a[1]||"", norma:a[2]||""})),
+    normasVerificadas:v("cNormas"), citasProblema:v("cCitas"),
+    erroresTipicos: v("cErr").split("\n").map(l=>l.split("|").map(s=>s.trim())).filter(a=>a[0]).map(a=>({ia:a[0], ley:a[1]||""})),
+    actualizado:new Date().toISOString() };
+}
+async function guardarCrit(){
+  const t = readCrit(); delete t.advertencias;
+  try{ await putTarea(S.tareaId, t); S.critDraft=null; S.critFiles=[]; setStatus(""); toast("Criterios guardados."); render(); }catch(e){ toast("No se guardaron los criterios ("+(e.code||"error")+")."); }
+}
+async function genCriterios(){
+  if (!S.sample){ setStatus("Claude no está disponible en esta vista.", true); return; }
+  const actual = document.getElementById("cNombre") ? readCrit() : (S.critDraft || T());
+  S.busy = true; S.ctl = new AbortController(); setStatus("Leyendo las instrucciones…"); render();
+  try{
+    const { texto, imgs } = await prepararContenido(S.critFiles, "", S.ctl.signal, "las instrucciones de una tarea universitaria de Derecho");
+    setStatus("Claude está preparando los criterios. Puede tardar uno o dos minutos…");
+    const prompt = `Actúas como catedrático de Derecho en El Salvador. A partir de las instrucciones de esta tarea, prepara los criterios con los que se revisarán y calificarán los trabajos de los alumnos. Usa el Derecho salvadoreño vigente. No inventes artículos: si no estás seguro del número o del contenido de una norma, dilo en "advertencias".
+
+LEGISLACIÓN YA VERIFICADA POR EL DOCENTE (úsala como fuente prioritaria si es pertinente):
+${(actual.normasVerificadas||"(ninguna)").slice(0, 30000)}
+
+INSTRUCCIONES DE LA TAREA:
+${imgs.length?`Se adjuntan ${imgs.length} imágenes del enunciado.\n`:""}${texto}
+
+Responde SOLO con un objeto JSON con esta forma:
+{"nombre": "título breve de la tarea", "materia": "", "institucion": "", "ciclo": "",
+ "instrucciones": "el enunciado completo y ordenado, con casos y preguntas numeradas tal como vienen (hasta 20000 caracteres)",
+ "reqDeclaracion": true, "reqMapa": false, "mapaMax": 8, "rubricaMapa": "criterios del mapa con sus puntos, o cadena vacía si no aplica",
+ "rubricaCalificacion": "partes con su puntaje y criterios con su peso, tal como los fija el enunciado; si no los fija, propón una rúbrica razonable y dilo en advertencias. Incluye las reglas especiales del enunciado (por ejemplo, respuestas sin artículo o idénticas)",
+ "escala": "1 a 10",
+ "preguntasClave": [{"p": "P11", "respuesta": "respuesta correcta y breve", "norma": "artículo y cuerpo legal"}],
+ "normasAplicables": ["C.Com. 608: efectos desde la inscripción; antes, el titular responde ilimitadamente"],
+ "citasProblema": "artículos derogados, inexistentes o que suelen citarse mal en estos temas",
+ "erroresTipicos": [{"ia": "lo que suele escribir una IA genérica", "ley": "lo que dice la ley salvadoreña"}],
+ "advertencias": "qué debe verificar el docente antes de usar estos criterios"}
+Incluye en preguntasClave solo las preguntas con una respuesta jurídica determinable (no las de opinión). reqMapa es true solo si el enunciado exige un mapa conceptual o esquema.`;
+    const opts = { signal: S.ctl.signal, modelTier: "complex", cache: false };
+    if (imgs.length) opts.images = imgs;
+    const j = await S.sample.json(prompt, opts);
+    const arr = x => Array.isArray(x) ? x : [];
+    const normasProp = arr(j.normasAplicables).map(String).filter(Boolean);
+    let normas = actual.normasVerificadas || "";
+    if (normasProp.length) normas = (normas ? normas.trim() + "\n\n" : "") + "NORMAS PROPUESTAS POR CLAUDE (verificar contra el texto oficial):\n" + normasProp.map(x=>"- "+x).join("\n");
+    S.critDraft = { ...actual,
+      nombre: j.nombre || actual.nombre, materia: j.materia || actual.materia, institucion: j.institucion || actual.institucion, ciclo: j.ciclo || actual.ciclo,
+      instrucciones: String(j.instrucciones || texto).slice(0, 40000),
+      reqDeclaracion: j.reqDeclaracion !== false, reqMapa: j.reqMapa === true, mapaMax: Number(j.mapaMax) || actual.mapaMax || 8,
+      rubricaMapa: j.reqMapa === true ? (j.rubricaMapa || actual.rubricaMapa || "") : "",
+      rubricaCalificacion: j.rubricaCalificacion || "", escala: j.escala || "1 a 10",
+      preguntasClave: arr(j.preguntasClave).filter(q=>q&&q.p).map(q=>({p:String(q.p), respuesta:String(q.respuesta||""), norma:String(q.norma||"")})),
+      normasVerificadas: normas, citasProblema: j.citasProblema || actual.citasProblema || "",
+      erroresTipicos: arr(j.erroresTipicos).filter(e=>e&&e.ia).map(e=>({ia:String(e.ia), ley:String(e.ley||"")})) };
+    setStatus("Criterios propuestos." + (j.advertencias ? " Verifique: " + j.advertencias : " Revíselos y guarde."));
+  }catch(e){ setStatus(errCopy(e), e.code!=="cancelled"); }
+  finally{ S.busy=false; S.ctl=null; render(); }
+}
+async function nuevaTarea(){
+  const id = "tarea-" + uid();
+  const base = T();
+  const t = {...DEFAULT_TAREA, institucion: base?.institucion || DEFAULT_TAREA.institucion, materia: base?.materia || DEFAULT_TAREA.materia, docente: base?.docente || "",
+    creado:new Date().toISOString()};
+  try{ await putTarea(id, t); setTarea(id); S.view="criterios"; render(); toast("Tarea creada. Complete sus criterios."); }catch(e){ toast("No se pudo crear la tarea ("+(e.code||"error")+")."); }
+}
+
+function viewInformes(){
+  const rows = revsT(); const st = stats(rows); const t = T();
+  if (S.repConcl===null) S.repConcl = autoConclusiones(st).join("\n\n");
+  if (S.repRecom===null) S.repRecom = DEFAULT_RECOM.join("\n\n");
+  const can = !!S.downloads;
+  return `<div class="stack" style="gap:20px">
+  <div class="sect-head"><div><h2>Informes</h2><p class="small muted">${esc(t.nombre)} · ${rows.length} revisiones. Los archivos se generan en este navegador con los datos guardados.</p></div></div>
+  <div class="grid2">
+  <section class="card"><h3>Conclusiones y recomendaciones</h3>
+    <p class="small muted">Se calculan a partir de las estadísticas. Puede editarlas o pedir a Claude una redacción nueva.</p>
+    <label class="f">Conclusiones (un párrafo por bloque)<textarea id="iConc" rows="12">${esc(S.repConcl)}</textarea></label>
+    <label class="f">Recomendaciones<textarea id="iRec" rows="8">${esc(S.repRecom)}</textarea></label>
+    <div class="row"><button class="btn" data-act="redactar"${S.sample&&rows.length&&!S.busy?"":" disabled"}>Redactar con Claude</button><button class="btn ghost" data-act="recalc">Volver a las calculadas</button></div>
+    <p id="status" class="status${S.statusErr?" err":""}" role="status" aria-live="polite">${esc(S.status)}</p>
+  </section>
+  <section class="card"><h3>Descargar</h3>
+    <div class="exp">
+      <button class="btn primary" data-act="expDocx"${rows.length&&can?"":" disabled"}><span>Informe final del docente · Word (.docx)</span><small>Estadísticas, calificación sugerida, proyección, grupos, tabla por alumno, fichas con preguntas de defensa y conclusiones</small></button>
+      <button class="btn primary" data-act="expPdf"${rows.length&&can?"":" disabled"}><span>Informe final del docente · PDF</span><small>El mismo contenido, listo para imprimir o archivar</small></button>
+      <button class="btn accent" data-act="expPptx"${rows.length&&can?"":" disabled"}><span>Resumen para los alumnos · PowerPoint (.pptx)</span><small>Anónimo: cifras, gráficos, huellas, errores jurídicos y respuestas clave, con notas del orador</small></button>
+    </div>
+    <label class="row small"><input id="iFichas" type="checkbox" checked> Incluir las fichas por alumno en el informe</label>
+    ${can?"":`<p class="small status err">Esta vista no permite descargar archivos. Ábrala en claude.ai.</p>`}
+    <p id="status2" class="status" role="status" aria-live="polite"></p>
+  </section></div></div>`;
+}
+async function redactar(){
+  const rows = revsT(); const st = stats(rows); const t = T();
+  S.busy=true; setStatus("Claude está redactando las conclusiones…"); render();
+  const resumen = { tarea:t.nombre, n:st.n, distribucion:st.dist, medidas:st.measures.map(m=>({medida:m.m, alumnos:m.c, proporcion:fmtP(m.p), ic95:fmtP(m.lo)+"–"+fmtP(m.hi)})),
+    huellas:st.hFreq, grupos:st.groups.map(g=>({grupo:g.label, n:g.members.length})), declaracionVsIndicio:st.cross, preguntasFalladas:st.pqList,
+    notaPromedio: st.notaProm, notaDistribucion: st.notaDist, notaPorIndicio: st.notaPorVer,
+    hallazgos: rows.map(r=>`${r.veredicto}: ${r.hallazgo}`).slice(0,60) };
+  try{
+    const j = await S.sample.json(`Eres catedrático de Derecho en El Salvador. Con estas estadísticas de una revisión de uso de IA en trabajos de alumnos, redacta conclusiones y recomendaciones para el informe final del docente. Sé preciso con las cifras, no inventes datos y no nombres a ningún alumno. Prioriza la evidencia objetiva sobre la estilística y recuerda que ningún indicio es prueba concluyente sin la defensa oral.\n\nDATOS:\n${JSON.stringify(resumen)}\n\nResponde solo con JSON: {"conclusiones": ["4 a 6 párrafos breves"], "recomendaciones": ["4 a 6 recomendaciones"]}`, {cache:false});
+    S.repConcl = (j.conclusiones||[]).join("\n\n"); S.repRecom = (j.recomendaciones||[]).join("\n\n"); setStatus("Redacción lista. Revísela antes de exportar.");
+  }catch(e){ setStatus(errCopy(e), e.code!=="cancelled"); }
+  finally{ S.busy=false; render(); }
+}
+
+/* ============ Exportación: modelo común ============ */
+function reportModel(){
+  const rows = revsT(); const st = stats(rows); const t = T();
+  const c = document.getElementById("iConc"), r = document.getElementById("iRec");
+  if (c) S.repConcl = c.value; if (r) S.repRecom = r.value;
+  const split = s => String(s||"").split(/\n\s*\n/).map(x=>x.replace(/\s+/g," ").trim()).filter(Boolean);
+  const citas = []; rows.forEach(x=>(x.citasErroneas||[]).forEach(ci=>citas.push({alumno:x.alumno, ...ci})));
+  return { t, rows, st, concl:split(S.repConcl), recom:split(S.repRecom), fichas: document.getElementById("iFichas")?.checked !== false, citas, fecha:new Date() };
+}
+function chartPng(labels, values, colors, title, w=1100, h=520){
+  const cv=document.createElement("canvas"); cv.width=w; cv.height=h; const g=cv.getContext("2d");
+  g.fillStyle="#FFFFFF"; g.fillRect(0,0,w,h);
+  g.fillStyle="#1F2A44"; g.font="600 26px Arial"; g.fillText(title, 30, 44);
+  const left=230, top=80, bw=w-left-110, rowH=(h-top-30)/labels.length, max=Math.max(1,...values);
+  labels.forEach((l,i)=>{ const y=top+i*rowH; g.fillStyle="#1C2333"; g.font="22px Arial"; g.textBaseline="middle"; g.fillText(l, 30, y+rowH/2);
+    g.fillStyle="#E9ECF2"; g.fillRect(left, y+rowH*0.2, bw, rowH*0.6);
+    g.fillStyle="#"+colors[i%colors.length]; g.fillRect(left, y+rowH*0.2, bw*values[i]/max, rowH*0.6);
+    g.fillStyle="#1C2333"; g.font="600 22px Arial"; g.fillText(String(values[i]), left+bw*values[i]/max+12, y+rowH/2); });
+  return cv.toDataURL("image/png");
+}
+const b64ToU8 = d => { const b=atob(d.split(",")[1]); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; };
+const fechaLarga = d => d.toLocaleDateString("es-SV",{day:"numeric",month:"long",year:"numeric"});
+const slug = s => normTxt(s).replace(/\s+/g,"_").slice(0,40) || "tarea";
+const LIMITES = [
+  "Muestra por alumno: carátula, una parte teórica, un caso práctico y la declaración (y el mapa, cuando la tarea lo exige); los trabajos digitales se revisan completos. Una página no revisada puede contener evidencia en cualquier sentido.",
+  "Calificación sugerida: aplica la rúbrica de la tarea a la parte visible de cada trabajo y es una propuesta para el docente; el indicio de IA no la reduce por sí solo.",
+  "Qué mide el nivel de indicio: la convergencia de señales objetivas (restos de la herramienta, coincidencias entre alumnos, citas falsas) y estilísticas. No es un porcentaje de texto generado; ninguna herramienta mide eso con fiabilidad.",
+  "Qué no es este informe: una prueba concluyente. Cada veredicto es un indicio para la defensa oral, que es donde se confirma o descarta.",
+  "Proyección: los intervalos suponen que este grupo es representativo de otros grupos que hagan la misma tarea con las mismas reglas.",
+  "Análisis asistido: las propuestas de Claude fueron revisadas y corregidas por el docente antes de guardarse."
+];
+async function save(filename, blob){
+  const s2 = $("#status2");
+  try{ await S.downloads.save({filename, data: blob}); if (s2) s2.textContent = "Archivo listo: " + filename; }
+  catch(e){ if (s2) s2.textContent = e.code==="declined" ? "Descarga cancelada." : "No se pudo descargar ("+(e.code||"error")+")."; }
+}
+async function exportar(kind){
+  const s2=$("#status2"); if (s2) s2.textContent = "Generando archivo…";
+  try{
+    const M = reportModel();
+    if (kind==="docx") await save(`Informe_IA_${slug(M.t.nombre)}.docx`, await buildDocx(M));
+    if (kind==="pdf") await save(`Informe_IA_${slug(M.t.nombre)}.pdf`, await buildPdf(M));
+    if (kind==="pptx") await save(`Resultados_IA_${slug(M.t.nombre)}_alumnos.pptx`, await buildPptx(M));
+  }catch(e){ console.error(e); if (s2) s2.textContent = "No se pudo generar el archivo: " + (e.message||e); }
+}
+
+/* ============ DOCX ============ */
+async function buildDocx(M){
+  await loadScript(LIB.docx); const D = window.docx; const {t,st,rows} = M; const n = st.n;
+  const P = (text, o={}) => { const {run, ...po} = o; return new D.Paragraph({ spacing:{after:120}, ...po, children: Array.isArray(text)?text:[new D.TextRun({text:String(text), ...(run||{})})] }); };
+  const Hd = (text, lvl) => new D.Paragraph({ heading: lvl, spacing:{before:240, after:120}, children:[new D.TextRun({text})] });
+  const cell = (text, o={}) => new D.TableCell({ children:[new D.Paragraph({children:[new D.TextRun({text:String(text??""), bold:!!o.bold, color:o.color, size:o.size||18})]})],
+    shading: o.fill ? {fill:o.fill, type:D.ShadingType.CLEAR, color:"auto"} : undefined, margins:{top:60,bottom:60,left:90,right:90} });
+  const table = (head, body, widths) => new D.Table({ width:{size:100, type:D.WidthType.PERCENTAGE}, columnWidths: widths,
+    rows:[ new D.TableRow({tableHeader:true, children: head.map(h=>cell(h,{bold:true,color:"FFFFFF",fill:"1F2A44"}))}),
+      ...body.map((r,i)=>new D.TableRow({children: r.map(c=>cell(c,{fill: i%2? "F3F4F7": undefined}))})) ] });
+  const img = (url, w, h) => new D.Paragraph({ children:[ new D.ImageRun({ data: b64ToU8(url), transformation:{width:w, height:h} }) ] });
+  const ch = [];
+  ch.push(new D.Paragraph({ heading:D.HeadingLevel.TITLE, children:[new D.TextRun({text:`Informe final: uso de IA en la tarea «${t.nombre}»`})] }));
+  ch.push(P(`${t.materia} · ${t.institucion} · Ciclo ${t.ciclo||"—"} · ${n} trabajos revisados · ${fechaLarga(M.fecha)}${t.docente?" · "+t.docente:""}`, {run:{color:"5B6478"}}));
+  ch.push(Hd("Resumen estadístico", D.HeadingLevel.HEADING_1));
+  ch.push(P(`${st.k.alto} de ${n} trabajos (${pct(st.k.alto,n)}) presentan indicio alto de uso de IA y ${st.k.medioSup} (${pct(st.k.medioSup,n)}) indicio medio o superior.`));
+  ch.push(img(chartPng(VERED, st.dist.map(d=>d.k), VERED.map(v=>VCOL[v]), `Alumnos por nivel de indicio (n = ${n})`), 560, 265));
+  ch.push(P(`Proyección. Si este grupo es representativo de otros que hagan la misma tarea con las mismas reglas, los intervalos de confianza del 95 % (método de Wilson, n = ${n}) indican lo que cabe esperar en ellos:`));
+  ch.push(table(["Medida","Alumnos","Proporción","IC 95 %","Por cada 10 trabajos"], st.measures.map(m=>[m.m, `${m.c} de ${n}`, fmtP(m.p), `${fmtP(m.lo)} – ${fmtP(m.hi)}`, `${(m.lo*10).toFixed(1)} a ${(m.hi*10).toFixed(1)}`.replace(/\./g,",")]), [3600,1100,1100,1300,1500]));
+  if (mapaOn(t) && st.mapaProm!==null) ch.push(P(`Mapa conceptual: promedio ${st.mapaProm.toFixed(1).replace(".",",")} sobre ${mapaMax(t)} entre los ${st.mapasN} que lo entregaron; ${st.k.sinMapa} no lo entregaron.`, {spacing:{before:120,after:120}}));
+  if (st.notasN){
+    ch.push(Hd("Calificación sugerida", D.HeadingLevel.HEADING_1));
+    ch.push(P(`Nota sugerida promedio: ${fmtNota(st.notaProm)} sobre 10 (${st.notasN} trabajos calificados; ${st.aprobados} con 6 o más). Las notas aplican la rúbrica de la tarea a la parte visible de cada trabajo; el indicio de IA no reduce la nota por sí solo.`));
+    ch.push(table(["Rango de nota","Trabajos"], st.notaDist.map(x=>[x.l, x.k]), [4000,2000]));
+    ch.push(P(" "));
+    ch.push(table(["Nivel de indicio","Calificados","Nota promedio"], st.notaPorVer.filter(x=>x.n).map(x=>[x.v, x.n, fmtNota(x.prom)]), [3000,1500,1500]));
+  }
+  ch.push(Hd("Declaración de autoría frente al indicio", D.HeadingLevel.HEADING_1));
+  ch.push(table(["Declaración", ...VERED, "Total"], st.cross.map(c=>[c.d, ...c.vals.map(x=>x||""), c.vals.reduce((a,b)=>a+b,0)]), [2600,900,1000,900,1000,900,800]));
+  ch.push(Hd("Huellas objetivas de la herramienta", D.HeadingLevel.HEADING_1));
+  ch.push(P(`${st.k.huella} de ${n} trabajos (${pct(st.k.huella,n)}) conservan al menos una huella objetiva.`));
+  ch.push(table(["Tipo de huella","Trabajos","Ejemplos de referencia"], st.hFreq.map(h=>[h.n, h.c, HUELLAS[h.k].ej]), [2600,900,5600]));
+  if (st.groups.length){
+    ch.push(Hd("Grupos con fuente común", D.HeadingLevel.HEADING_1));
+    ch.push(P(`${st.k.grupo} de ${n} alumnos (${pct(st.k.grupo,n)}) comparten texto o mapa con al menos un compañero, en ${st.groups.length} grupos.`));
+    ch.push(table(["Grupo","Alumnos","Origen"], st.groups.map(g=>[g.label, g.members.map(m=>m.alumno).join(" · "), g.auto?"Similitud de texto":"Asignado por el docente"]), [900,6300,1900]));
+  }
+  ch.push(Hd("Resultados por alumno", D.HeadingLevel.HEADING_1));
+  if (mapaOn(t)) ch.push(table(["#","Alumno","Carnet","Indicio","Declaración",`Mapa /${mapaMax(t)}`,"Nota","Hallazgo principal"], rows.map(r=>[r.n||"", r.alumno, r.carnet||"—", r.veredicto, r.declaracion, r.mapa===null||r.mapa===undefined?"—":r.mapa, fmtNota(r.nota), r.hallazgo||""]), [400,1900,950,950,1600,650,600,2050]));
+  else ch.push(table(["#","Alumno","Carnet","Indicio","Declaración","Nota","Hallazgo principal"], rows.map(r=>[r.n||"", r.alumno, r.carnet||"—", r.veredicto, r.declaracion, fmtNota(r.nota), r.hallazgo||""]), [400,2000,1000,1000,1700,650,2350]));
+  if (M.fichas){
+    ch.push(Hd("Fichas por alumno", D.HeadingLevel.HEADING_1));
+    ch.push(P("Cada ficha da el veredicto, la conclusión y las preguntas para la defensa oral, dirigidas a los hallazgos concretos de ese trabajo."));
+    rows.forEach(r=>{
+      ch.push(Hd(`${r.n||""}. ${r.alumno}${r.carnet?` (${r.carnet})`:""}`, D.HeadingLevel.HEADING_2));
+      ch.push(P(`Indicio ${r.veredicto.toLowerCase()} · ${r.declaracion}${r.declaracionDetalle?` (${r.declaracionDetalle})`:""}${mapaOn(t)?` · Mapa ${r.mapa===null||r.mapa===undefined?"no entregado":r.mapa+"/"+mapaMax(t)}`:""}${r.nota!==null&&r.nota!==undefined&&r.nota!==""?` · Nota sugerida ${fmtNota(r.nota)}/10${r.notaParcial?" (sobre la muestra)":""}`:""}${r.grupo?` · Grupo ${r.grupo}`:""}`, {run:{bold:true, color:"1F2A44"}}));
+      if (r.conclusion) ch.push(P(r.conclusion));
+      if (r.notaFundamento) ch.push(P(`Calificación: ${r.notaFundamento}`, {run:{italics:true}}));
+      (r.huellas||[]).forEach(h=>ch.push(P(`Huella (${HUELLAS[h.tipo]?.n||h.tipo}): ${h.evidencia}`, {bullet:{level:0}})));
+      (r.citasErroneas||[]).forEach(c=>ch.push(P(`Cita ${c.tipo}: ${c.cita}${c.problema?" — "+c.problema:""}`, {bullet:{level:0}})));
+      (r.preguntasDefensa||[]).forEach((q,i)=>ch.push(P(`${i+1}. ${q}`, {indent:{left:360}})));
+    });
+  }
+  if (M.citas.length){
+    ch.push(Hd("Verificación normativa: citas derogadas, inexistentes o ajenas", D.HeadingLevel.HEADING_1));
+    ch.push(table(["Alumno","Cita","Problema","Tipo"], M.citas.map(c=>[c.alumno, c.cita, c.problema||"", c.tipo]), [2200,2400,3500,1000]));
+  }
+  if ((t.preguntasClave||[]).length){
+    ch.push(Hd("Respuestas clave verificadas", D.HeadingLevel.HEADING_1));
+    ch.push(table(["Pregunta","Respuesta","Norma","Falladas"], t.preguntasClave.map(q=>[q.p, q.respuesta, q.norma, (st.pqList.find(x=>x.p===q.p)||{c:0}).c]), [900,5000,2300,900]));
+  }
+  ch.push(Hd("Conclusiones", D.HeadingLevel.HEADING_1));
+  M.concl.forEach((c,i)=>ch.push(P(`${i+1}. ${c}`)));
+  ch.push(Hd("Recomendaciones", D.HeadingLevel.HEADING_1));
+  M.recom.forEach((c,i)=>ch.push(P(`${i+1}. ${c}`)));
+  ch.push(Hd("Alcance y limitaciones", D.HeadingLevel.HEADING_1));
+  LIMITES.forEach(l=>ch.push(P(l, {bullet:{level:0}})));
+  const doc = new D.Document({ creator: t.docente || "Docente", title:`Informe IA ${t.nombre}`,
+    styles:{ default:{ document:{ run:{ font:"Calibri", size:21 } } },
+      paragraphStyles:[ {id:"Title", name:"Title", run:{font:"Cambria", size:40, bold:true, color:"1F2A44"}, paragraph:{spacing:{after:120}}},
+        {id:"Heading1", name:"Heading 1", basedOn:"Normal", next:"Normal", run:{font:"Cambria", size:30, bold:true, color:"1F2A44"}, paragraph:{spacing:{before:300,after:120}}},
+        {id:"Heading2", name:"Heading 2", basedOn:"Normal", next:"Normal", run:{font:"Cambria", size:24, bold:true, color:"8A6420"}, paragraph:{spacing:{before:240,after:80}}} ] },
+    sections:[{ properties:{ page:{ margin:{ top:1134, bottom:1134, left:1134, right:1134 } } }, children: ch }] });
+  return await D.Packer.toBlob(doc);
+}
+
+/* ============ PDF ============ */
+const CP1252 = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
+const pdfTxt = s => String(s??"").replace(/[‐‑‒]/g,"-").replace(/[^\x00-\xFF]/g, ch => CP1252.includes(ch) ? ch : ({"≤":"<=","≥":">=","→":"->","✓":"v"}[ch] || "?"));
+async function buildPdf(M){
+  await loadScript(LIB.jspdf); await loadScript(LIB.autotable);
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({unit:"pt", format:"letter"});
+  const {t,st,rows} = M; const n=st.n; const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(); const L=54, R=W-54, CW=R-L;
+  let y = 64;
+  const ensure = need => { if (y+need > H-60){ doc.addPage(); y=64; } };
+  const text = (s, o={}) => { doc.setFont("helvetica", o.bold?"bold":"normal"); doc.setFontSize(o.size||10.5); doc.setTextColor(...(o.color||[28,35,51]));
+    const lines = doc.splitTextToSize(pdfTxt(s), o.w||CW); const lh=(o.size||10.5)*1.38;
+    lines.forEach(l=>{ ensure(lh); doc.text(l, o.x||L, y); y+=lh; }); y += (o.after ?? 6); };
+  const head = (s, lvl=1) => { ensure(lvl===1?50:36); y += lvl===1?10:4; text(s, {bold:true, size:lvl===1?15:12, color:lvl===1?[31,42,68]:[138,100,32], after:4}); if(lvl===1){ doc.setDrawColor(200,150,62); doc.setLineWidth(1.2); doc.line(L, y-2, L+60, y-2); y+=8; } };
+  const tbl = (headR, body, colStyles) => { doc.autoTable({ startY:y, head:[headR.map(pdfTxt)], body: body.map(r=>r.map(c=>pdfTxt(c))), margin:{left:L,right:54},
+    styles:{font:"helvetica", fontSize:8.5, cellPadding:4, textColor:[28,35,51], lineColor:[213,218,227], lineWidth:0.5}, headStyles:{fillColor:[31,42,68], textColor:255, fontStyle:"bold"},
+    alternateRowStyles:{fillColor:[243,244,247]}, columnStyles: colStyles||{} }); y = doc.lastAutoTable.finalY + 14; };
+  doc.setFont("helvetica","bold"); doc.setFontSize(20); doc.setTextColor(31,42,68);
+  doc.splitTextToSize(pdfTxt(`Informe final: uso de IA en la tarea «${t.nombre}»`), CW).forEach(l=>{ doc.text(l, L, y); y+=25; });
+  text(`${t.materia} · ${t.institucion} · Ciclo ${t.ciclo||"—"} · ${n} trabajos revisados · ${fechaLarga(M.fecha)}${t.docente?" · "+t.docente:""}`, {color:[91,100,120], size:10, after:10});
+  head("Resumen estadístico");
+  text(`${st.k.alto} de ${n} trabajos (${pct(st.k.alto,n)}) presentan indicio alto de uso de IA y ${st.k.medioSup} (${pct(st.k.medioSup,n)}) indicio medio o superior.`);
+  ensure(250); doc.addImage(chartPng(VERED, st.dist.map(d=>d.k), VERED.map(v=>VCOL[v]), `Alumnos por nivel de indicio (n = ${n})`), "PNG", L, y, CW, CW*520/1100); y += CW*520/1100 + 12;
+  text(`Proyección con intervalos de confianza del 95 % (método de Wilson, n = ${n}), si el grupo es representativo de otros que hagan la misma tarea con las mismas reglas:`);
+  tbl(["Medida","Alumnos","Proporción","IC 95 %","Por cada 10"], st.measures.map(m=>[m.m, `${m.c} de ${n}`, fmtP(m.p), `${fmtP(m.lo)} – ${fmtP(m.hi)}`, `${(m.lo*10).toFixed(1)} a ${(m.hi*10).toFixed(1)}`.replace(/\./g,",")]), {0:{cellWidth:190}});
+  if (mapaOn(t) && st.mapaProm!==null) text(`Mapa conceptual: promedio ${st.mapaProm.toFixed(1).replace(".",",")} sobre ${mapaMax(t)} entre los ${st.mapasN} que lo entregaron; ${st.k.sinMapa} no lo entregaron.`);
+  if (st.notasN){ head("Calificación sugerida");
+    text(`Nota sugerida promedio: ${fmtNota(st.notaProm)} sobre 10 (${st.notasN} trabajos calificados; ${st.aprobados} con 6 o más). Las notas aplican la rúbrica de la tarea a la parte visible de cada trabajo; el indicio de IA no reduce la nota por sí solo.`);
+    tbl(["Rango de nota","Trabajos"], st.notaDist.map(x=>[x.l, x.k]));
+    tbl(["Nivel de indicio","Calificados","Nota promedio"], st.notaPorVer.filter(x=>x.n).map(x=>[x.v, x.n, fmtNota(x.prom)])); }
+  head("Declaración de autoría frente al indicio");
+  tbl(["Declaración", ...VERED, "Total"], st.cross.map(c=>[c.d, ...c.vals.map(x=>x||""), c.vals.reduce((a,b)=>a+b,0)]), {0:{cellWidth:150}});
+  head("Huellas objetivas de la herramienta");
+  text(`${st.k.huella} de ${n} trabajos (${pct(st.k.huella,n)}) conservan al menos una huella objetiva.`);
+  tbl(["Tipo de huella","Trabajos","Ejemplos de referencia"], st.hFreq.map(h=>[h.n, h.c, HUELLAS[h.k].ej]), {0:{cellWidth:150},1:{cellWidth:55}});
+  if (st.groups.length){ head("Grupos con fuente común"); text(`${st.k.grupo} de ${n} alumnos (${pct(st.k.grupo,n)}) comparten texto o mapa con al menos un compañero, en ${st.groups.length} grupos.`);
+    tbl(["Grupo","Alumnos","Origen"], st.groups.map(g=>[g.label, g.members.map(m=>m.alumno).join(" · "), g.auto?"Similitud de texto":"Asignado por el docente"]), {0:{cellWidth:45},2:{cellWidth:110}}); }
+  head("Resultados por alumno");
+  if (mapaOn(t)) tbl(["#","Alumno","Carnet","Indicio","Declaración","Mapa","Nota","Hallazgo principal"], rows.map(r=>[r.n||"", r.alumno, r.carnet||"—", r.veredicto, r.declaracion, r.mapa===null||r.mapa===undefined?"—":r.mapa, fmtNota(r.nota), r.hallazgo||""]), {0:{cellWidth:20},1:{cellWidth:88},2:{cellWidth:50},3:{cellWidth:52},4:{cellWidth:76},5:{cellWidth:30},6:{cellWidth:30}});
+  else tbl(["#","Alumno","Carnet","Indicio","Declaración","Nota","Hallazgo principal"], rows.map(r=>[r.n||"", r.alumno, r.carnet||"—", r.veredicto, r.declaracion, fmtNota(r.nota), r.hallazgo||""]), {0:{cellWidth:20},1:{cellWidth:95},2:{cellWidth:52},3:{cellWidth:55},4:{cellWidth:80},5:{cellWidth:32}});
+  if (M.fichas){ head("Fichas por alumno");
+    rows.forEach(r=>{ head(`${r.n||""}. ${r.alumno}${r.carnet?` (${r.carnet})`:""}`, 2);
+      text(`Indicio ${r.veredicto.toLowerCase()} · ${r.declaracion}${mapaOn(t)?` · Mapa ${r.mapa===null||r.mapa===undefined?"no entregado":r.mapa+"/"+mapaMax(t)}`:""}${r.nota!==null&&r.nota!==undefined&&r.nota!==""?` · Nota sugerida ${fmtNota(r.nota)}/10${r.notaParcial?" (muestra)":""}`:""}${r.grupo?` · Grupo ${r.grupo}`:""}`, {bold:true, size:9.5, color:[31,42,68], after:3});
+      if (r.conclusion) text(r.conclusion, {after:4});
+      if (r.notaFundamento) text("Calificación: " + r.notaFundamento, {size:9.5, color:[91,100,120], after:4});
+      (r.huellas||[]).forEach(h=>text(`• Huella (${HUELLAS[h.tipo]?.n||h.tipo}): ${h.evidencia}`, {x:L+8, w:CW-8, size:9.5, after:1}));
+      (r.citasErroneas||[]).forEach(c=>text(`• Cita ${c.tipo}: ${c.cita}${c.problema?" — "+c.problema:""}`, {x:L+8, w:CW-8, size:9.5, after:1}));
+      (r.preguntasDefensa||[]).forEach((q,i)=>text(`${i+1}. ${q}`, {x:L+14, w:CW-14, size:9.5, after:1}));
+      y += 6; }); }
+  if (M.citas.length){ head("Verificación normativa: citas derogadas, inexistentes o ajenas"); tbl(["Alumno","Cita","Problema","Tipo"], M.citas.map(c=>[c.alumno, c.cita, c.problema||"", c.tipo]), {0:{cellWidth:110},3:{cellWidth:60}}); }
+  if ((t.preguntasClave||[]).length){ head("Respuestas clave verificadas"); tbl(["Pregunta","Respuesta","Norma","Falladas"], t.preguntasClave.map(q=>[q.p, q.respuesta, q.norma, (st.pqList.find(x=>x.p===q.p)||{c:0}).c]), {0:{cellWidth:50},3:{cellWidth:50}}); }
+  head("Conclusiones"); M.concl.forEach((c,i)=>text(`${i+1}. ${c}`));
+  head("Recomendaciones"); M.recom.forEach((c,i)=>text(`${i+1}. ${c}`));
+  head("Alcance y limitaciones"); LIMITES.forEach(l=>text("• "+l, {size:9.5}));
+  const pages = doc.getNumberOfPages();
+  for (let i=1;i<=pages;i++){ doc.setPage(i); doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(91,100,120);
+    doc.text(pdfTxt(`${t.nombre} · Informe de uso de IA · Confidencial`), L, H-30); doc.text(`${i} / ${pages}`, R, H-30, {align:"right"}); }
+  return doc.output("blob");
+}
+
+/* ============ PPTX para alumnos ============ */
+async function buildPptx(M){
+  await loadScript(LIB.pptx);
+  const {t,st} = M; const n = st.n; const k = st.k;
+  const C = { ink:"1F2A44", amber:"C8963E", amberDk:"9C6B22", paper:"F3F4F7", card:"E9ECF2", text:"1C2333", muted:"5B6478", white:"FFFFFF", red:"9C3D2E", green:"336B52" };
+  const HF="Cambria", BF="Calibri";
+  const pres = new PptxGenJS(); pres.layout = "LAYOUT_16x9"; pres.title = `Resultados: uso de IA en ${t.nombre}`; pres.author = t.docente || "Docente";
+  pres.theme = { headFontFace: HF, bodyFontFace: BF };
+  const FOOT = `${t.materia} · ${t.institucion} · ${t.ciclo||""}`;
+  pres.defineSlideMaster({ title:"PORTADA", background:{color:C.ink}, objects:[{rect:{x:0.6,y:3.0,w:1.2,h:0.06,fill:{color:C.amber}}}] });
+  pres.defineSlideMaster({ title:"CONTENIDO", background:{color:C.paper}, objects:[{text:{text:FOOT, options:{x:0.5,y:5.2,w:7.5,h:0.3,fontSize:10,color:C.muted,fontFace:BF}}}], slideNumber:{x:9.1,y:5.2,w:0.5,h:0.3,fontSize:10,color:C.muted,fontFace:BF} });
+  const tb = o => ({ isTextBox:true, margin:0, fontFace:BF, ...o });
+  const title = (s, txt) => s.addText(txt, tb({x:0.5,y:0.3,w:9,h:0.8,fontSize:26,bold:true,color:C.ink,fontFace:HF,valign:"middle"}));
+  const card = (s, x,y,w,h) => s.addShape(pres.shapes.ROUNDED_RECTANGLE, {x,y,w,h,fill:{color:C.card},line:{color:C.card},rectRadius:0.08});
+  let s;
+  // 1 Portada
+  s = pres.addSlide({masterName:"PORTADA"});
+  s.addText(`Uso de IA en la tarea «${t.nombre}»: resultados`, tb({x:0.6,y:1.0,w:8.8,h:1.9,fontSize:34,bold:true,color:C.white,fontFace:HF,valign:"bottom"}));
+  s.addText(`${t.materia} · ${t.institucion} · ${t.ciclo||""} · ${n} trabajos revisados`, tb({x:0.6,y:3.25,w:8.8,h:0.8,fontSize:16,color:"D8C08F",valign:"top"}));
+  s.addNotes("Presentar el propósito: no es una lista de culpables. Los resultados son anónimos y sirven para aprender a usar la IA con integridad y rigor jurídico.");
+  // 2 Método
+  s = pres.addSlide({masterName:"CONTENIDO"}); title(s, "Cómo se revisó cada trabajo");
+  [["Muestra de cada trabajo",`Carátula, teoría, un caso práctico${mapaOn(t)?", mapa":""} y declaración; los trabajos digitales, completos.`],
+   ["Señales objetivas","Restos de la herramienta, coincidencias entre trabajos y citas legales inexistentes o derogadas."],
+   ["Verificación normativa","Cada artículo citado se cotejó con la legislación vigente."],
+   ["Defensa oral","Ningún resultado es una sanción: cada indicio se confirma o se descarta conversando con el alumno."]].forEach(([h,b],i)=>{
+    const x=0.5+(i%2)*4.6, y=1.35+Math.floor(i/2)*1.85; card(s,x,y,4.4,1.65);
+    s.addShape(pres.shapes.OVAL,{x:x+0.25,y:y+0.3,w:0.6,h:0.6,fill:{color:C.ink},line:{color:C.ink}});
+    s.addText(String(i+1), tb({x:x+0.25,y:y+0.3,w:0.6,h:0.6,fontSize:18,bold:true,color:C.amber,align:"center",valign:"middle",fontFace:HF}));
+    s.addText(h, tb({x:x+1.05,y:y+0.22,w:3.15,h:0.38,fontSize:15,bold:true,color:C.ink}));
+    s.addText(b, tb({x:x+1.05,y:y+0.62,w:3.15,h:0.9,fontSize:12.5,color:C.muted,valign:"top"})); });
+  s.addNotes(`Se revisaron ${n} trabajos. El nivel de indicio no es un porcentaje de texto generado por IA: es la suma de señales objetivas y de estilo. Por eso todo indicio se confirma o se descarta en la defensa oral.`);
+  // 3 Cifras
+  s = pres.addSlide({masterName:"CONTENIDO"}); title(s, k.medioSup/n>=0.5 ? "La IA estuvo presente en la mayoría de los trabajos" : "Lo que muestran las cifras");
+  [[pct(k.alto,n), `con indicio alto de uso de IA (${k.alto} de ${n})`, C.amberDk],[pct(k.medioSup,n), `con indicio medio o superior (${k.medioSup} de ${n})`, C.ink],
+   [pct(k.grupo,n), `comparten texto o mapa con otro compañero (${k.grupo} de ${n})`, C.ink],[pct(k.insuf,n), `sin declaración de IA, o con una que no cubre lo usado (${k.insuf} de ${n})`, C.red]].forEach(([num,lab,col],i)=>{
+    const x=0.5+i*2.3; card(s,x,1.5,2.1,3.0);
+    s.addText(num, tb({x:x+0.1,y:1.8,w:1.9,h:0.95,fontSize:40,bold:true,color:col,align:"center",fontFace:HF}));
+    s.addText(lab, tb({x:x+0.2,y:2.9,w:1.7,h:1.45,fontSize:13,color:C.muted,align:"center",valign:"top"})); });
+  s.addNotes("Estas cuatro cifras resumen la revisión. La última es la más importante: declarar el uso de IA era obligatorio.");
+  // 4 Distribución
+  s = pres.addSlide({masterName:"CONTENIDO"}); title(s, "Alumnos por nivel de indicio");
+  s.addChart(pres.charts.BAR, [{name:"Alumnos", labels:VERED, values:st.dist.map(d=>d.k)}], { x:0.4,y:1.2,w:5.9,h:3.85, barDir:"bar", catAxisOrientation:"maxMin",
+    chartColors: VERED.map(v=>VCOL[v]), showValue:true, dataLabelPosition:"outEnd", dataLabelColor:C.text, dataLabelFontSize:12, catAxisLabelColor:C.text, catAxisLabelFontSize:12,
+    valAxisHidden:true, valGridLine:{style:"none"}, catGridLine:{style:"none"}, showLegend:false, barGapWidthPct:60 });
+  const [lo,hi] = wilson(k.alto,n); card(s,6.6,1.45,2.9,3.4);
+  s.addText([{text:"Proyección", options:{bold:true,breakLine:true,color:C.ink}},{text:`En un grupo comparable, entre el ${fmtP(lo)} y el ${fmtP(hi)} de los trabajos tendría indicio alto (IC 95 %).`, options:{color:C.text}}],
+    tb({x:6.85,y:1.7,w:2.45,h:3.0,fontSize:14,valign:"top"}));
+  s.addNotes(`La proyección usa el intervalo de Wilson al 95 % con n = ${n}. Supone que este grupo es representativo de otros que hagan la misma tarea con las mismas reglas.`);
+  // 5 Declaración
+  s = pres.addSlide({masterName:"CONTENIDO"}); title(s, "Declarar la IA no la oculta: la hace legítima");
+  s.addChart(pres.charts.BAR, VERED.map((v,vi)=>({name:v, labels:DECLS, values:st.cross.map(c=>c.vals[vi])})), { x:0.4,y:1.2,w:6.0,h:3.9, barDir:"bar", barGrouping:"stacked", catAxisOrientation:"maxMin",
+    chartColors: VERED.map(v=>VCOL[v]), showValue:true, dataLabelPosition:"ctr", dataLabelFormatCode:"#;;", dataLabelColor:C.white, dataLabelFontSize:11,
+    catAxisLabelColor:C.text, catAxisLabelFontSize:11, valAxisHidden:true, valGridLine:{style:"none"}, catGridLine:{style:"none"}, showLegend:true, legendPos:"b", legendFontSize:11, barGapWidthPct:50 });
+  card(s,6.7,1.45,2.8,3.4);
+  s.addText([{text:`${st.altoSinDecl} de ${k.noDecl}`, options:{bold:true,fontSize:20,color:C.red,breakLine:true}},{text:"sin declaración tienen indicio alto.", options:{breakLine:true}},{text:" ", options:{breakLine:true,fontSize:8}},
+    {text:`${st.altoDecl} de ${st.declaroN}`, options:{bold:true,fontSize:20,color:C.amberDk,breakLine:true}},{text:"que declararon, también: declarar no reduce el uso, pero lo vuelve legítimo.", options:{}}],
+    tb({x:6.95,y:1.65,w:2.35,h:3.1,fontSize:14,color:C.text,valign:"top"}));
+  s.addNotes("Declarar no es una excusa ni una confesión: es lo que separa el uso permitido de la falta de integridad. Quien declaró con precisión será calificado por la calidad jurídica de su trabajo.");
+  // 6 Huellas
+  const hs = st.hFreq.filter(h=>h.c>0).slice(0,6);
+  if (hs.length){
+    s = pres.addSlide({masterName:"CONTENIDO"}); title(s, "Lo que dejó huella en el papel");
+    hs.forEach((h,i)=>{ const x=0.5+(i%3)*3.05, y=1.3+Math.floor(i/3)*1.9; card(s,x,y,2.85,1.7);
+      s.addText(String(h.c), tb({x:x+0.2,y:y+0.15,w:0.8,h:0.6,fontSize:28,bold:true,color:C.amberDk,fontFace:HF,valign:"middle"}));
+      s.addText(h.n, tb({x:x+1.0,y:y+0.15,w:1.7,h:0.6,fontSize:13,bold:true,color:C.ink,valign:"middle"}));
+      s.addText(HUELLAS[h.k].ej, tb({x:x+0.2,y:y+0.85,w:2.5,h:0.75,fontSize:11,italic:true,color:C.muted,valign:"top"})); });
+    s.addNotes(`${k.huella} de ${n} trabajos conservan al menos una de estas huellas. Son la evidencia más sólida porque no dependen de la opinión del revisor: están escritas en el papel. Quien usa una herramienta debe leer y revisar lo que entrega, igual que un abogado revisa un escrito antes de firmarlo.`);
+  }
+  // 7 Errores jurídicos
+  const errs = (t.erroresTipicos||[]).slice(0,5);
+  const hd = txt => ({text:txt, options:{bold:true,color:C.white,fill:{color:C.ink},fontSize:13}});
+  if (errs.length){
+    s = pres.addSlide({masterName:"CONTENIDO"}); title(s, "Donde la IA se equivocó en Derecho");
+    s.addTable([[hd("Lo que escribió la IA"),hd("Lo que dice la ley")], ...errs.map(e=>[{text:e.ia, options:{italic:true,color:C.red}},{text:e.ley, options:{color:C.text}}])],
+      { x:0.5,y:1.2,w:9.0,colW:[3.5,5.5],fontSize:12.5,fontFace:BF,valign:"middle",border:{type:"solid",pt:0.75,color:"D5DAE3"},fill:{color:C.white},margin:0.08 });
+    s.addNotes(`Estos errores aparecieron en varios trabajos. ${k.citasGraves} alumnos citaron artículos derogados o inexistentes. La herramienta redacta con seguridad aunque se equivoque: el Código es la única fuente que cuenta.`);
+  }
+  // 8 Respuestas clave
+  const failC = p => (st.pqList.find(x=>x.p===p)||{c:0}).c;
+  const keys = (t.preguntasClave||[]).map((q,i)=>({...q,i})).sort((a,b)=>failC(b.p)-failC(a.p)||a.i-b.i).slice(0,7).sort((a,b)=>a.i-b.i);
+  if (keys.length){
+    s = pres.addSlide({masterName:"CONTENIDO"}); title(s, "Las respuestas clave, con su norma");
+    s.addTable([[hd("Pregunta"),hd("Respuesta"),hd("Norma")], ...keys.map(q=>[{text:q.p,options:{bold:true,color:C.ink}},{text:q.respuesta,options:{color:C.text}},{text:q.norma,options:{color:C.muted}}])],
+      { x:0.5,y:1.15,w:9.0,colW:[0.95,5.55,2.5],fontSize:keys.length>5?11:12.5,fontFace:BF,valign:"middle",border:{type:"solid",pt:0.75,color:"D5DAE3"},fill:{color:C.white},margin:0.05 });
+    s.addNotes("Repasar estas respuestas, que concentraron la mayoría de los errores." + (st.pqList.length?` Las más falladas: ${st.pqList.slice(0,3).map(q=>q.p+" ("+q.c+")").join(", ")}.`:""));
+  }
+  // 9 Permitido vs no
+  s = pres.addSlide({masterName:"CONTENIDO"}); title(s, "Usar IA no es el problema; ocultarla sí");
+  [["Uso aceptable, siempre declarado", C.green, ["Entender un concepto y luego estudiarlo en el Código","Ordenar ideas propias o corregir el estilo","Diseñar el mapa con un contenido propio","Declarar qué herramienta y para qué parte"]],
+   ["Lo que no se acepta", C.red, ["Entregar como propio un texto generado","Declarar «no», o no declarar, cuando sí se usó","Compartir respuestas o mapas entre compañeros","Citar artículos sin verificarlos en el Código"]]].forEach(([h,col,items],i)=>{
+    const x=0.5+i*4.6; card(s,x,1.3,4.4,3.3);
+    s.addText(h, tb({x:x+0.3,y:1.5,w:3.9,h:0.45,fontSize:16,bold:true,color:col,valign:"middle"}));
+    s.addText(items.map((it,j)=>({text:it, options:{bullet:true, breakLine:j<items.length-1}})), tb({x:x+0.3,y:2.1,w:3.85,h:2.35,fontSize:14.5,color:C.text,valign:"top",paraSpaceAfter:8})); });
+  s.addNotes("Ajustar esta lámina a la política de la cátedra. La herramienta no es el problema; el problema es entregar algo que no se entiende ni se revisó, y ocultarlo.");
+  // 10 Qué sigue
+  s = pres.addSlide({masterName:"CONTENIDO"}); title(s, "Qué sigue");
+  [["Defensa oral individual","Cada alumno explica su propio trabajo, con preguntas sobre sus respuestas y sus citas."],
+   ["Calificación por separado","Requisitos formales, respuestas idénticas y calidad jurídica se valoran cada uno por su cuenta."],
+   ["Próximas tareas","Se pedirá el historial de la herramienta usada, una parte escrita en clase y la página del Código de cada cita."]].forEach(([h,b],i)=>{
+    const x=0.5+i*3.05; card(s,x,1.45,2.85,3.3);
+    s.addShape(pres.shapes.OVAL,{x:x+0.25,y:1.7,w:0.7,h:0.7,fill:{color:C.amber},line:{color:C.amber}});
+    s.addText(String(i+1), tb({x:x+0.25,y:1.7,w:0.7,h:0.7,fontSize:24,bold:true,color:C.ink,align:"center",valign:"middle",fontFace:HF}));
+    s.addText(h, tb({x:x+0.25,y:2.6,w:2.4,h:0.6,fontSize:16,bold:true,color:C.ink,valign:"top"}));
+    s.addText(b, tb({x:x+0.25,y:3.25,w:2.4,h:1.4,fontSize:13,color:C.muted,valign:"top"})); });
+  s.addNotes(`Anunciar fechas y modalidad de la defensa oral. Quien no presentó la declaración${mapaOn(t)?" o el mapa":""} tiene además un incumplimiento formal, que se califica aparte.`);
+  // 11 Cierre
+  s = pres.addSlide({masterName:"PORTADA"});
+  s.addText("La IA redacta; el abogado responde", tb({x:0.6,y:1.4,w:8.8,h:1.4,fontSize:36,bold:true,color:C.white,fontFace:HF,align:"center",valign:"bottom"}));
+  s.addText("Verifiquen cada artículo en el Código antes de firmar cualquier escrito", tb({x:1.0,y:3.2,w:8.0,h:0.9,fontSize:18,color:"D8C08F",align:"center",valign:"top"}));
+  s.addNotes("Cerrar con el mensaje profesional: la responsabilidad por lo que se firma es siempre del abogado.");
+  return await pres.write({ outputType:"blob" });
+}
+
+/* ============ Eventos ============ */
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("[data-view],[data-act],[data-edit]"); if (!b) return;
+  if (b.dataset.view){ if (S.view==="revisar" && S.draft) readForm(); if (S.view==="criterios" && document.getElementById("cNombre") && S.critDraft) S.critDraft = readCrit(); S.view=b.dataset.view; S.status=""; S.statusErr=false; render(); window.scrollTo({top:0}); return; }
+  if (b.dataset.edit){ editar(b.dataset.edit); return; }
+  const a = b.dataset.act;
+  if (a==="nuevaTarea") return nuevaTarea();
+  if (a==="analizar") return analizar();
+  if (a==="detener"){ S.ctl?.abort(); return; }
+  if (a==="manual"){ const d=readForm(); S.draft={...d, _manual:true, analizadoPor:d.analizadoPor||"Docente", declaracion: d.declaracion || (d.declPres==="No"?"No presentada":"")}; render(); return; }
+  if (a==="quitar"){ readForm(); S.files.splice(Number(b.dataset.i),1); render(); return; }
+  if (a==="quitarC"){ S.critDraft = readCrit(); S.critFiles.splice(Number(b.dataset.i),1); render(); return; }
+  if (a==="genCrit") return genCriterios();
+  if (a==="descartarCrit"){ S.critDraft=null; S.critFiles=[]; setStatus(""); render(); return; }
+  if (a==="addH"){ const d=readForm(); d.huellas.push({tipo:"asistente", evidencia:"…"}); render(); return; }
+  if (a==="delH"){ const d=readForm(); const rowsH=[...document.querySelectorAll("[data-h]")]; d.huellas = rowsH.filter(r=>r.dataset.h!==b.dataset.i).map(r=>({tipo:$("select",r).value, evidencia:$("input",r).value})); render(); return; }
+  if (a==="addC"){ const d=readForm(); d.citas.push({cita:"", estado:"no_verificable", comentario:""}); render(); return; }
+  if (a==="delC"){ const d=readForm(); const rowsC=[...document.querySelectorAll("[data-c]")]; d.citas = rowsC.filter(r=>r.dataset.c!==b.dataset.i).map(r=>({cita:$("[name=c1]",r).value, estado:$("[name=c2]",r).value, comentario:$("[name=c3]",r).value})); render(); return; }
+  if (a==="asignarGrupo"){ const d=readForm(); const other=S.revs[b.dataset.id]; let g = other?.grupo || d.grupo;
+    if (!g){ const used=new Set(revsT().map(r=>r.grupo).filter(Boolean)); let i=0; while(used.has(String.fromCharCode(65+i))) i++; g=String.fromCharCode(65+i); }
+    d.grupo=g; S.simsAsignar=[...(S.simsAsignar||[]), b.dataset.id]; render(); toast(`Grupo ${g}: se aplicará a ambos al guardar.`); return; }
+  if (a==="guardar") return guardar();
+  if (a==="descartar"){ S.draft=null; S.editingId=null; S.files=[]; S.sims=[]; S.delArm=null; setStatus(""); render(); return; }
+  if (a==="borrar"){ readForm(); S.delArm=S.editingId; render(); return; }
+  if (a==="borrarOk"){ const id=S.editingId; try{ await delRev(id); toast("Revisión eliminada."); }catch(e){ toast("No se pudo eliminar."); } S.draft=null; S.editingId=null; S.delArm=null; render(); return; }
+  if (a==="guardarCrit") return guardarCrit();
+  if (a==="redactar"){ S.repConcl=$("#iConc").value; S.repRecom=$("#iRec").value; return redactar(); }
+  if (a==="recalc"){ S.repConcl=null; S.repRecom=null; render(); return; }
+  if (a==="expDocx") return exportar("docx");
+  if (a==="expPdf") return exportar("pdf");
+  if (a==="expPptx") return exportar("pptx");
+});
+document.addEventListener("keydown", ev => { const tr = ev.target.closest && ev.target.closest("tr[data-edit]"); if (tr && (ev.key==="Enter"||ev.key===" ")){ ev.preventDefault(); editar(tr.dataset.edit); }
+  if (ev.target.id==="drop" && (ev.key==="Enter"||ev.key===" ")){ ev.preventDefault(); $("#fFiles").click(); }
+  if (ev.target.id==="cDrop" && (ev.key==="Enter"||ev.key===" ")){ ev.preventDefault(); $("#cFiles").click(); } });
+document.addEventListener("change", ev => {
+  if (ev.target.id==="tareaSel"){ setTarea(ev.target.value); return; }
+  if (ev.target.id==="fFiles"){ addFiles(ev.target.files); ev.target.value=""; }
+  if (ev.target.id==="cFiles"){ addCritFiles(ev.target.files); ev.target.value=""; }
+  if (ev.target.id==="iConc") S.repConcl = ev.target.value;
+  if (ev.target.id==="iRec") S.repRecom = ev.target.value;
+});
+document.addEventListener("click", ev => { if (ev.target.id==="fFiles"||ev.target.id==="cFiles") return; if (ev.target.closest("#drop")) $("#fFiles")?.click(); if (ev.target.closest("#cDrop")) $("#cFiles")?.click(); });
+const dropEl = ev => ev.target.closest && ev.target.closest("#drop,#cDrop");
+document.addEventListener("dragover", ev => { const d=dropEl(ev); if(d){ ev.preventDefault(); d.classList.add("over"); } });
+document.addEventListener("dragleave", ev => { const d=dropEl(ev); if(d) d.classList.remove("over"); });
+document.addEventListener("drop", ev => { const d=dropEl(ev); if(d){ ev.preventDefault(); d.classList.remove("over"); if (d.id==="cDrop") addCritFiles(ev.dataTransfer.files); else addFiles(ev.dataTransfer.files); } });
+function addCritFiles(list){
+  if (document.getElementById("cNombre")) S.critDraft = readCrit();
+  for (const f of list){ const it={file:f}; if (fileKind(f)==="img") it.thumb = URL.createObjectURL(f); S.critFiles.push(it); }
+  render();
+}
+function addFiles(list){
+  readForm();
+  for (const f of list){ const it={file:f}; if (fileKind(f)==="img"){ it.thumb = URL.createObjectURL(f); } S.files.push(it); }
+  if (!S.draft) S.draft = blankDraft();
+  render();
+}
+$("#nuevaTarea").addEventListener("click", nuevaTarea);
+initRuntime();
+</script>
+
+</body></html>
