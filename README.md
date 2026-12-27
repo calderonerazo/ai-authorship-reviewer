@@ -2,7 +2,7 @@
 
 **A single-file web tool to review students' legal assignments for undisclosed AI use: criteria generated from the assignment itself, Claude-assisted analysis of photos or documents, verified citations, a suggested grade, and reports in DOCX, PDF and PPTX.**
 
-It is the software side of my [AI-use audit method](https://github.com/calderonerazoroberto-stack/ai-use-audit-legal-coursework): the same evidence ranking, the same disclosure-versus-evidence logic and the same Wilson intervals, built into a tool after auditing a real class.
+It is the software side of my [AI-use audit method](https://github.com/calderonerazo/ai-use-audit-legal-coursework): the same evidence ranking, the same disclosure-versus-evidence logic and the same Wilson intervals, built into a tool after auditing a real class.
 
 *Revisor de autoría con IA para trabajos de Derecho. Resumen en español al final.*
 
